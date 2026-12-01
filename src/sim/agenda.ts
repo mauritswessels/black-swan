@@ -479,9 +479,13 @@ export function toTheEnd(w: Pick<World, 'mode' | 'economies' | 'capitulated' | '
   if ([a, b].some((x) => JAPAN_SIDE.includes(x)) && [a, b].some((x) => CHINA_SIDE.includes(x)) && alive(w, 'Japan') && governmentOf(w, 'Japan') === 'authoritarian') return true;
   // America and the Dominions (1.9) make no separate peace with the Axis: unconditional surrender, as agreed at Casablanca in January 1943.
   if ([a, b].some((x) => ATLANTIC.includes(x)) && [a, b].some((x) => x === 'Germany' || x === 'Italy')) return true;
+  // Nor between Japan's side and its enemies in the Pacific (1.10): the war ended only with Japan's surrender.
+  if ([a, b].some((x) => PACIFIC_JAPAN.includes(x)) && [a, b].some((x) => PACIFIC_FOES.includes(x)) && alive(w, 'Japan') && governmentOf(w, 'Japan') === 'authoritarian') return true;
   return [a, b].some((x) => (x === 'Germany' || x === 'Italy') && alive(w, x) && governmentOf(w, x) === 'fascist');
 }
 const JAPAN_SIDE = ['Japan', 'Manchukuo'];
+const PACIFIC_JAPAN = ['Japan', 'Manchukuo', 'Siam'];
+const PACIFIC_FOES = ['United States', 'United Kingdom', 'Netherlands', 'Australia', 'New Zealand', 'Canada', 'South Africa'];
 const CHINA_SIDE = ['China', 'Chinese Communists'];
 
 /** Today's diplomatic orders for every country the AI leads. */

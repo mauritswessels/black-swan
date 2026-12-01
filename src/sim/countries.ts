@@ -124,7 +124,9 @@ export const DOMINIONS: string[] = ['Canada', 'Australia', 'New Zealand', 'South
  */
 export const ATLANTIC: string[] = ['United States', ...DOMINIONS];
 /** The countries asleep at the start of a new Story game. */
-export const STORY_ASLEEP: string[] = WORLD_COUNTRIES.filter((c) => !EAST_ASIA.includes(c) && !ATLANTIC.includes(c));
+/** Awake in Story mode from 1.10 for the Pacific war: Siam, which let Japan through to Malaya and Burma and then joined it. */
+export const PACIFIC_AWAKE: string[] = ['Siam'];
+export const STORY_ASLEEP: string[] = WORLD_COUNTRIES.filter((c) => !EAST_ASIA.includes(c) && !ATLANTIC.includes(c) && !PACIFIC_AWAKE.includes(c));
 
 export const countryByName = (name: string): Country => {
   const found = COUNTRIES.find((k) => k.name === name);

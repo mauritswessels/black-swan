@@ -12,7 +12,7 @@ import { Frame, Link, Row } from './Sidebar';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const pct = (x: number) => `${Math.round(x)}%`;
-const SHIP_NAME: Record<ShipKind, string> = { capital: 'Capital ships', escort: 'Escort flotillas', submarine: 'Submarine flotillas' };
+const SHIP_NAME: Record<ShipKind, string> = { capital: 'Capital ships', escort: 'Escort flotillas', submarine: 'Submarine flotillas', carrier: 'Aircraft carriers' };
 const SEA_WORDS: Record<SeaStatus, string> = { own: 'You control it', enemy: 'The enemy controls it', contested: 'Contested', open: 'Open sea: nobody holds it' };
 const SKY_WORDS = { own: 'yours', enemy: "the enemy's", contested: 'contested', empty: 'empty' };
 const FLEET_MISSIONS: FleetMission[] = ['patrol', 'escort', 'raid', 'port'];
@@ -152,7 +152,7 @@ export function ZoneView({ w, id }: { w: World; id: string }) {
         </>
       )}
       <p className="sb-fine">
-        Strength: {SHIP_POWER.capital} for a capital ship, {SHIP_POWER.escort} for an escort flotilla, {SHIP_POWER.submarine} for a submarine flotilla, plus naval bombers in range. Fleets on Raid or in port do not count. Twice the enemy's strength gives control.
+        Strength: {SHIP_POWER.capital} for a capital ship, {SHIP_POWER.carrier} for an aircraft carrier, {SHIP_POWER.escort} for an escort flotilla, {SHIP_POWER.submarine} for a submarine flotilla, plus naval bombers in range. A carrier on patrol also strikes in the zones next to its own, at half strength. Fleets on Raid or in port do not count. Twice the enemy's strength gives control.
       </p>
       <div className="sb-actions">
         <Link to={{ kind: 'forces' }}>Navy and air force</Link>
@@ -176,8 +176,8 @@ export function FleetView({ w, id }: { w: World; id: number }) {
   return (
     <Frame kicker="Your fleet" title={f.name} sub={`${zone.name} · ${atSea ? `at sea, ${sailing(w, f)}` : MISSION_NAME[f.mission]}`}>
       <div className="sb-rows">
-        {SHIP_KINDS.map((k) => (
-          <Row key={k} label={SHIP_NAME[k]} value={f.ships[k].toFixed(1)} />
+        {SHIP_KINDS.filter((k) => k !== 'carrier' || (f.ships.carrier ?? 0) > 0).map((k) => (
+          <Row key={k} label={SHIP_NAME[k]} value={(f.ships[k] ?? 0).toFixed(1)} />
         ))}
         <Row label="Fighting strength" value={Math.round(fleetPower(f))} />
         <Row label={`The ${zone.name}`} value={SEA_WORDS[sea.status(f.owner, i)]} />
@@ -234,10 +234,10 @@ export function FleetView({ w, id }: { w: World; id: number }) {
       <p className="sb-fine">A fleet takes 2 days to cross each zone around Europe, and longer out on the oceans (about 450 km a day). It does nothing until it arrives.</p>
       <h3>Split and join</h3>
       <div className="sb-actions">
-        {SHIP_KINDS.filter((k) => f.ships[k] >= 1 && shipCount(f) - f.ships[k] >= 1).map((k) => (
+        {SHIP_KINDS.filter((k) => (f.ships[k] ?? 0) >= 1 && shipCount(f) - f.ships[k] >= 1).map((k) => (
           <button key={k} className="sb-btn" disabled={!mine || atSea} onClick={() => force({ type: 'transfer', fleet: f.id, to: null, kind: k, count: f.ships[k] })}>
             Detach the {SHIP_NAME[k].toLowerCase()} as a new fleet
-            <small>{k === 'submarine' ? 'Submarines raid best on their own.' : k === 'escort' ? 'Escorts can guard convoys while the big ships patrol.' : 'A battle squadron to hold another sea.'}</small>
+            <small>{k === 'submarine' ? 'Submarines raid best on their own.' : k === 'escort' ? 'Escorts can guard convoys while the big ships patrol.' : k === 'carrier' ? 'A carrier force strikes the zones around it too.' : 'A battle squadron to hold another sea.'}</small>
           </button>
         ))}
         {others.map((o) => (

@@ -15,13 +15,14 @@
  * With no front on land, fighters defend the capital and bombers go for the enemy's factories
  * if they can reach them. A wing below 35% strength rests until it is back to 70%.
  */
+import { japanDry, keepAt } from './pacific';
 import { ATTACK_WIDTH, attackPower, defencePower, DEFENCE_WIDTH } from './combat';
 import { bombTarget, km, RANGE_KM, wingRange } from './air';
 import { musterPoint } from './economy';
 import { beyond, PROVINCES } from './map';
 import { AMPHIBIOUS, modsOf, type Edges } from './mods';
 import { arrived, LANDING_BASE } from './navy';
-import { COAST, fleetPower, HOME_ZONES, seaDependence, seaRoute, TRADE_ROUTE, ZONE_INDEX, zonePath, ZONES, type SeaPicture } from './sea';
+import { COAST, fleetPower, HOME_ZONES, seaDependence, seaRoute, surfaceShips, TRADE_ROUTE, ZONE_INDEX, zonePath, ZONES, type SeaPicture } from './sea';
 import { supplyCapacity } from './supply';
 import type { Fleet, Order, Unit, World } from './types';
 import { atWar, enemiesOf } from './war';
@@ -61,6 +62,14 @@ function fleetOrders(w: World, country: string, enemies: string[], sea: SeaPictu
   // A planned landing (operations.ts) needs the sea off its beaches: the fleets away from home
   // waters gather there together, if together they are stronger than the enemy in it.
   const sent = new Set<number>();
+  // A fleet already off the beach of a Pacific landing (1.10, `wave`) stays there until the beach is taken.
+  const covering = new Set<number>();
+  for (const op of activeOperations(w, country)) {
+    if (!op.wave || op.kind !== 'landing') continue;
+    const beach = op.targets.find((p) => enemies.includes(w.controller[p]));
+    if (beach !== undefined) for (const z of COAST[beach]) covering.add(z);
+  }
+  for (const f of fleets) if (covering.has(ZONE_INDEX[f.zone]) && surfaceShips(f) >= 0.5) (send(f, ZONE_INDEX[f.zone], 'patrol'), sent.add(f.id));
   for (const op of activeOperations(w, country)) {
     if (op.kind !== 'landing') continue;
     const beach = op.targets.find((p) => enemies.includes(w.controller[p]));
@@ -69,14 +78,29 @@ function fleetOrders(w: World, country: string, enemies: string[], sea: SeaPictu
     if (zones.length < COAST[beach].length) continue; // already one zone off the beach is ours
     const homeZones = new Set(HOME_ZONES[country] ?? []);
     for (const z of [...zones].sort((a, b) => power(a, foe) - power(b, foe) || a - b).slice(0, 1)) {
-      const group = fleets.filter((f) => !sent.has(f.id) && f.ships.capital + f.ships.escort >= 0.5 && !homeZones.has(ZONE_INDEX[f.zone]) && (zonePath(ZONE_INDEX[f.zone], z)?.length ?? 99) <= 4);
+      let group: Fleet[];
+      if (op.wave) {
+        // The Pacific landings (1.10): fleets from home waters may go too, except the strongest one there, and only as many as it takes.
+        const keep = fleets.filter((f) => homeZones.has(ZONE_INDEX[f.zone])).sort((a, b) => fleetPower(b) - fleetPower(a) || a.id - b.id)[0];
+        const steps = (f: Fleet) => zonePath(ZONE_INDEX[f.zone], z)?.length ?? 99;
+        const near = fleets.filter((f) => f !== keep && !sent.has(f.id) && surfaceShips(f) >= 0.5 && steps(f) <= 5).sort((a, b) => steps(a) - steps(b) || a.id - b.id);
+        const need = 1.2 * power(z, foe);
+        group = [];
+        let have = power(z, mine);
+        for (const f of near) {
+          if (group.length && have >= need) break;
+          group.push(f);
+          have += fleetPower(f);
+        }
+      } else group = fleets.filter((f) => !sent.has(f.id) && surfaceShips(f) >= 0.5 && !homeZones.has(ZONE_INDEX[f.zone]) && (zonePath(ZONE_INDEX[f.zone], z)?.length ?? 99) <= 4);
       const strength = group.reduce((a, f) => a + fleetPower(f), 0) + power(z, (n) => mine(n) && !group.some((f) => f.owner === n));
       if (!group.length || strength < 1.2 * power(z, foe)) continue;
       for (const f of group) (send(f, z, 'patrol'), sent.add(f.id));
     }
   }
   // Story mode: no fuel for the Italian fleet (story.ts).
-  const noFuel = w.mode === 'story' && country === ITALIAN_FUEL.country && w.day >= dayOf(w.startDate, ITALIAN_FUEL.from) && !w.story.lesson;
+  // And none for Japan's once its oil has run out (1.10, pacific.ts).
+  const noFuel = (w.mode === 'story' && country === ITALIAN_FUEL.country && w.day >= dayOf(w.startDate, ITALIAN_FUEL.from) && !w.story.lesson) || (country === 'Japan' && japanDry(w));
   for (const f of fleets) {
     if (sent.has(f.id)) continue;
     if (noFuel) {
@@ -85,7 +109,7 @@ function fleetOrders(w: World, country: string, enemies: string[], sea: SeaPictu
     }
     const here = ZONE_INDEX[f.zone];
     const steps = (z: number) => zonePath(here, z)?.length ?? 99;
-    if (f.ships.capital + f.ships.escort < 0.5) {
+    if (surfaceShips(f) < 0.5) {
       // Submarines.
       if (!hunting.length) send(f, here, 'port');
       else send(f, [...hunting].sort((a, b) => steps(a) - steps(b) || a - b)[0], 'raid');
@@ -125,7 +149,7 @@ function fleetOrders(w: World, country: string, enemies: string[], sea: SeaPictu
     a.landing ||= !!u.landing;
   }
   for (const f of fleets) {
-    if (busy.has(f.id) || f.mission !== 'patrol' || f.ships.capital + f.ships.escort < 0.5) continue;
+    if (busy.has(f.id) || f.mission !== 'patrol' || surfaceShips(f) < 0.5) continue;
     const z = ZONE_INDEX[f.zone];
     let best = -1;
     let score = 0;
@@ -296,7 +320,8 @@ export function seaOrders(plan: SeaPlan): Order[] {
   const free: Unit[] = [];
   for (const u of [...stranded].sort((a, b) => b.id - a.id)) {
     if (free.length >= Math.max(room, planned)) break;
-    if (u.sea || u.landing || !COAST[u.at].length || (here.get(u.at) ?? 0) <= 1) continue;
+    // Nor the garrison of an island an AI Japan holds (pacific.ts GARRISONS).
+    if (u.sea || u.landing || !COAST[u.at].length || (here.get(u.at) ?? 0) <= Math.max(1, keepAt(w, country, u.at))) continue;
     here.set(u.at, here.get(u.at)! - 1);
     free.push(u);
   }

@@ -331,7 +331,8 @@ export function aiOrders(w: World, country: string, opts: AiOptions = {}): Order
   const ops = army ? [] : activeOperations(w, country);
   const ashore = army ? [] : landedOperations(w, country);
   const ended = army ? [] : endedOperations(w, country);
-  const landings = ops.filter((o) => o.kind === 'landing' && !ashore.includes(o));
+  // (The Pacific landings, `wave`, are ordered on their timetable by pacificAi.ts.)
+  const landings = ops.filter((o) => o.kind === 'landing' && !o.wave && !ashore.includes(o));
   const helps = ops.filter((o) => o.kind === 'help');
   // Divisions allowed overseas: an eighth of the army, plus what the operations under way call for.
   // Each operation may have up to its `follow` in its own area (or on the way there), whatever is overseas elsewhere.

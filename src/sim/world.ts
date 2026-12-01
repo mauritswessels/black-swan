@@ -30,6 +30,7 @@ import { beyond, daysToEnter, EUROPE_SIZE, EUROPEAN, findRoute, PROVINCES } from
 import { Rng, seedFrom } from './rng';
 import { cloneStory, runStory, startStory } from './story';
 import { runAmerica, shipAid } from './america';
+import { japanOil, runPacific } from './pacific';
 import { DEPOTS, linkedProvinces, supplyCapacity, supplyLevels } from './supply';
 import type { Economy, Mode, Order, Unit, UnitType, World } from './types';
 import { atWar, canEnter, enemiesOf } from './war';
@@ -274,10 +275,14 @@ export function step(world: World, orders: Order[] = []): World {
   runStory(dd, monthEnd, world.seed);
   // America and the Dominions (1.9, america.ts): neutrality, Lend-Lease, going to war, Torch.
   runAmerica(dd, monthEnd);
+  // The Pacific war (1.10, pacific.ts): Indochina, the oil embargo, Pearl Harbor, the end in 1945.
+  runPacific(dd, monthEnd);
 
   // 1b. The economy: taxes and bills, production lines, construction, training. New divisions appear.
   const fallen = new Map(Object.entries(dd.economies).map(([name, e]) => [name, [e.governmentsFallen, e.government] as const]));
-  const oil = runEconomies(dd, world.asleep?.length ? [...dd.capitulated, ...world.asleep] : dd.capitulated);
+  // Governments in exile (pacific.ts) fight on from their colonies with no economy of their own.
+  const idle = [...dd.capitulated, ...(world.asleep ?? []), ...(dd.story.pacific?.exiled ?? [])];
+  const oil = runEconomies(dd, idle);
   for (const [name, [n, was]] of fallen) if (dd.economies[name].governmentsFallen > n) onGovernmentFell(dd, name, was);
 
   const d: Draft = {
@@ -302,6 +307,8 @@ export function step(world: World, orders: Order[] = []): World {
   runForces(dd, rng, seen, friends, far);
   // The month's Lend-Lease convoys cross the ocean (america.ts).
   if (monthEnd) shipAid(dd, seen.sea, friends);
+  // And Japan's oil comes home from the East Indies, or does not (pacific.ts).
+  if (monthEnd) japanOil(dd, seen.sea, friends);
   d.units = dd.units;
   d.air = seen.air.battle;
   // Fire support in battles: aimed bombers and ships shelling the coast (forces.ts).

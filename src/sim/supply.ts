@@ -15,7 +15,7 @@
  *   supply = 0                                  if cut off
  *   supply = min(1, capacity / divisions there) otherwise
  */
-import { EUROPEAN, OUTPOST, PROVINCES } from './map';
+import { EUROPE_SIZE, EUROPEAN, OUTPOST, PROVINCES } from './map';
 import { goingWell } from './combat';
 import { COAST, type SeaPicture } from './sea';
 import type { Battle, Province, Terrain, World } from './types';
@@ -126,6 +126,14 @@ export function supplyLevels(w: Pick<World, 'units' | 'controller'> & { battles?
       }
       links.set(u.owner, (linked = linkedProvinces(controller, u.owner, friends?.get(u.owner), sea)));
     }
-    return linked[u.at] ? Math.min(1, supplyCapacity(u.at) / count[u.at]) : 0;
+    if (linked[u.at]) return Math.min(1, supplyCapacity(u.at) / count[u.at]);
+    // A garrison on a small island beyond Europe (1.10) lives on its stores when the sea is lost: it starves slowly rather than at once.
+    if (ISLAND[u.at] && (w.controller[u.at] === u.owner || !!friends?.get(u.owner)?.has(w.controller[u.at]))) return ISLAND_STORES * Math.min(1, supplyCapacity(u.at) / count[u.at]);
+    return 0;
   });
 }
+
+/** Supply for a cut-off island garrison, from its stores. */
+export const ISLAND_STORES = 0.3;
+/** Islands with no land neighbours, outside the Europe map. */
+const ISLAND: boolean[] = PROVINCES.map((p) => p.id >= EUROPE_SIZE && p.neighbours.length === 0);

@@ -21,7 +21,7 @@
  */
 import { COUNTRIES } from './countries';
 import { DECLARATION_COST } from './economy';
-import { afar, EUROPEAN, OUTPOST, partsOf, PROVINCES } from './map';
+import { afar, EUROPE_SIZE, EUROPEAN, OUTPOST, partsOf, PROVINCES } from './map';
 import type { Decision, Demand, DipEvent, Diplomacy, Economy, Government, Mode, Order, Pact, PactKind, PeaceTerms, StoryState, Ultimatum, Unit, UnitType, World } from './types';
 import { warKey } from './war';
 
@@ -673,6 +673,9 @@ export function startWar(d: DipDraft, by: string, on: string, kind: 'attack' | '
     if (protector === by || !alive(d, protector) || fighting(d, protector, by)) continue;
     // A country beyond the Europe-only map is not drawn into a war of Europe by its pacts (1.8): Mongolia did not fight Germany.
     if (!EUROPEAN.has(protector) && EUROPEAN.has(by) && EUROPEAN.has(on)) continue;
+    // Nor the other way (1.10): the small countries of Europe and the Middle East stayed out of Japan's war,
+    // and a neutrality pact with an attacker from beyond Europe held (the Soviet Union and Japan, 1941 to 1945).
+    if (!EUROPEAN.has(by) && EUROPEAN.has(protector) && (!isMajor(protector) || hasPact(dip, 'nonAggression', protector, by))) continue;
     if (allied(dip, protector, by)) {
       // Allied to both sides: it stays out, and its promise to the victim is worth nothing now.
       dropPacts(d, (p) => between(protector, on)(p));
@@ -843,6 +846,11 @@ export function capitulate(d: DipDraft, loser: string, victor: string): void {
     for (const p of aim.provinces) if (d.owner[p] === loser && d.controller[p] === aim.by) d.owner[p] = aim.by;
   }
   remove(d, loser, victor);
+  // Beyond the Europe map (1.10): land the loser took from a country still fighting it goes back to that country (Malaya to Britain, the East Indies to the Dutch, China's provinces to China).
+  for (const p of PROVINCES) {
+    const first = d.owner[p.id];
+    if (p.id >= EUROPE_SIZE && d.controller[p.id] === loser && first !== loser && foes.has(first) && alive(d, first)) d.controller[p.id] = first;
+  }
   // Outposts (map.ts: colonies beyond the Europe-only map, such as the Dutch East Indies) stay with their owner.
   for (const p of PROVINCES) if (d.controller[p.id] === loser && !OUTPOST[p.id]) d.controller[p.id] = victor;
   for (const name of [...back].sort()) if (d.capitulated.includes(name)) restore(d, name, victor);

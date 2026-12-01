@@ -4,6 +4,17 @@ A grand-strategy game set in the world of 1936. You lead a real country through 
 the war that followed, and face what its leaders faced: armies, factories, money, allies and
 public support. It is built to teach the history and the economics as you play.
 
+> **Version 1.10: the Pacific war.** In Story mode the war with Japan is now fought on the map.
+> Japan moves into French Indochina in 1940 and 1941, America stops selling it oil, and Japan's
+> oil reserve starts to run down. On 7 December 1941 its carriers strike Pearl Harbor and its
+> armies land in Malaya, the Philippines, Borneo and the East Indies, with Siam at its side. The
+> Dutch fight on from the East Indies as a government in exile. Then the Americans and
+> Australians come back island by island, American submarines sink the tankers bringing oil
+> home, and Japan surrenders once its outer islands are gone and the Soviet Union attacks
+> Manchuria. Aircraft carriers are a new ship type, and aid to China is limited to what the
+> Burma Road and later the Hump airlift could carry. If you lead America the embargo is your
+> decision; if you lead Japan, the attack is yours.
+>
 > **Version 1.9: America and the Atlantic.** The United States and the Dominions (Canada,
 > Australia, New Zealand and South Africa) now play their part in Story mode, and America is a
 > great power you can lead. It starts neutral: its people want to stay out, and Congress will
@@ -315,7 +326,12 @@ src/sim/          the game engine: pure TypeScript, no UI, fully testable
                   Destroyers for Bases, Lend-Lease convoys and their routes, Pearl Harbor,
                   Germany's declaration of war, Torch and Case Anton
   operations.ts   the timetable of real expeditions and landings an AI country carries out,
-                  how far Japan's armies go into China by date, and the borders Japan watches
+                  how far Japan's armies go into China and the south by date, and the
+                  borders Japan watches
+  pacific.ts      the Pacific war in Story mode: Indochina, the oil embargo and Japan's oil,
+                  Pearl Harbor and the southern attack, Siam, the Dutch government in exile,
+                  island garrisons, the Soviet attack of 1945 and Japan's surrender
+  pacificAi.ts    an AI country's Pacific landings, on their timetable
   scenario.ts     starting a game: the 1936 and September 1939 starts, and Free-for-all
   chapters.ts     the three chapters and each country's objectives
   opportunist.ts  Free-for-all: AI countries that look after themselves
@@ -416,7 +432,8 @@ each province, 1.3 adds armies with Hold and Push orders, 1.4 the right-click at
 for land, sea and air, 1.4.1 makes Poland hold out about as long as it really did, 1.5
 brings the finer map of 280 provinces and deep attacks, 1.6 is a balance pass so that the
 war in Europe lasts about as long as it really did, 1.7 the world map, 1.8 the war in China
-and 1.9 America and the Atlantic (see CHANGELOG.md). Next: the war in the Pacific (the rest of Stage M), then playing
+1.9 America and the Atlantic and 1.10 the Pacific war (see CHANGELOG.md). Next: a second
+balance pass (Germany still falls a few months early), then playing
 against friends over the internet (the engine is already deterministic, with a fingerprint
 check for it).
 

@@ -33,7 +33,7 @@ import { addPact, alive, allied, endWar, governmentOf, note, shift, startWar, ty
 import { KIT_COST, LEND_LEASE_MAX, LINE_KINDS } from './economy';
 import { EUROPEAN, partsOf, PROVINCES } from './map';
 import { convoyRoute } from './navy';
-import { EUROPE_ZONES, ZONE_INDEX, zonePath, type SeaPicture } from './sea';
+import { EUROPE_ZONES, noShips, ZONE_INDEX, zonePath, type SeaPicture } from './sea';
 import type { Economy, Fleet, LineKind, Order, Shipment, World } from './types';
 import { warKey } from './war';
 
@@ -76,8 +76,15 @@ export const wantOf = (country: string): number => Object.entries(LEND_LEASE_GOO
 export const CASH_SHARE = 0.5;
 /** Money per factory-day of equipment under Cash and Carry, at American prices of 1936 (a factory makes OUTPUT_PER_FACTORY a month). */
 export const PRICE_PER_DAY = 10 / 30;
-/** Share of China's Lend-Lease that can be flown over the Hump once the Burma Road is cut. The rest waits in America. */
-export const HUMP = 0.25;
+/**
+ * How much can reach China each month, in factory-days of equipment (1.10). The Burma Road, a
+ * mountain track, carried perhaps 15,000 tons a month at best. Once Japan cut it in 1942, cargo was
+ * flown from India over the Himalayas, "the Hump": a few thousand tons a month at first, rising to
+ * 70,000 by 1945 as the airfields and transport planes came. What cannot get through waits in America.
+ */
+export const CHINA_ROAD = 20;
+export const HUMP = { start: '1942-05-01', first: 3, rise: 2, max: 80 };
+export const humpCapacity = (w: Pick<World, 'day' | 'startDate'>): number => Math.max(HUMP.first, Math.min(HUMP.max, HUMP.first + HUMP.rise * Math.floor((w.day - dayOf(w.startDate, HUMP.start)) / 30)));
 
 /** One route for American cargo: the zones it crosses, and what must hold for it to be open. */
 export interface AidRoute {
@@ -88,8 +95,8 @@ export interface AidRoute {
   /** Share of the country's cargo that goes this way, among the open routes. */
   weight: number;
   open: (w: AidView) => boolean;
-  /** Share that arrives when the route goes by air rather than by sea (the Hump). */
-  air?: number;
+  /** The most it carries in a month, in factory-days of equipment (the roads to China). */
+  cap?: (w: AidView) => number;
 }
 type AidView = Pick<World, 'day' | 'startDate' | 'controller' | 'wars' | 'capitulated' | 'economies' | 'mode' | 'player'> & { asleep?: string[]; story: World['story'] };
 
@@ -114,8 +121,8 @@ export const AID_ROUTES: AidRoute[] = [
   { id: 'pacific', name: 'the Pacific to Vladivostok', to: 'Soviet Union', zones: ocean('westcoast', 'japansea'), weight: 0.5, open: (w) => holds(w, 'Soviet Union', 'Primorye') && !fighting(w, 'Japan', 'Soviet Union') },
   { id: 'persia', name: 'the Persian Corridor', to: 'Soviet Union', zones: ocean('eastcoast', 'persiangulf'), weight: 0.25, open: (w) => since(w, AMERICA.persia) && holds(w, 'Soviet Union', 'Azerbaijan') },
   { id: 'arctic', name: 'the Arctic convoys', to: 'Soviet Union', zones: path('eastcoast', 'barents', ['approaches', 'north']), weight: 0.25, open: (w) => holds(w, 'Soviet Union', 'Murmansk', 'Arkhangelsk') },
-  { id: 'burma', name: 'the Burma Road', to: 'China', zones: path('westcoast', 'bengal', JAPAN_SEAS), weight: 1, open: (w) => holds(w, 'United Kingdom', 'Lower Burma') && holds(w, 'United Kingdom', 'Upper Burma') },
-  { id: 'hump', name: 'the Hump, by air from India', to: 'China', zones: path('westcoast', 'bengal', JAPAN_SEAS), weight: 1, air: HUMP, open: (w) => !(holds(w, 'United Kingdom', 'Lower Burma') && holds(w, 'United Kingdom', 'Upper Burma')) },
+  { id: 'burma', name: 'the Burma Road', to: 'China', zones: path('westcoast', 'bengal', JAPAN_SEAS), weight: 1, cap: () => CHINA_ROAD, open: (w) => holds(w, 'United Kingdom', 'Lower Burma') && holds(w, 'United Kingdom', 'Upper Burma') },
+  { id: 'hump', name: 'the Hump, by air from India', to: 'China', zones: path('westcoast', 'bengal', JAPAN_SEAS), weight: 1, cap: humpCapacity, open: (w) => !(holds(w, 'United Kingdom', 'Lower Burma') && holds(w, 'United Kingdom', 'Upper Burma')) },
 ];
 
 /** Is the American story running in this game? Not outside Story mode, in a lesson, or in a game saved before 1.9 (America asleep). */
@@ -189,6 +196,7 @@ export function shipAid(d: DipDraft & Pick<World, 'fleets'>, sea: SeaPicture, fr
   const total = { ...(d.story.lendLease?.total ?? {}) };
   const view = { fleets: d.fleets, wars: d.wars, day: d.day, economies: d.economies };
   const losses = new Map<string, number>();
+  const room = new Map<string, number>();
   const routesOf = (to: string) => {
     const open = AID_ROUTES.filter((r) => r.to === to && r.open(d));
     const sum = open.reduce((a, r) => a + r.weight, 0);
@@ -213,10 +221,18 @@ export function shipAid(d: DipDraft & Pick<World, 'fleets'>, sea: SeaPicture, fr
         continue;
       }
       for (const { r, share } of routes) {
-        const cargo = part * share;
+        let cargo = part * share;
+        if (r.cap && KIT_COST[k] > 0) {
+          const left = room.get(r.id) ?? r.cap(d);
+          const fits = Math.min(cargo, left / KIT_COST[k]);
+          us.stock[k] += cargo - fits;
+          room.set(r.id, left - fits * KIT_COST[k]);
+          cargo = fits;
+          if (cargo <= 0) continue;
+        }
         let lost = losses.get(r.id);
         if (lost === undefined) losses.set(r.id, (lost = convoyRoute(view, sea, friends, x.to, r.zones).lost));
-        const flown = r.air ?? 1;
+        const flown = 1;
         const arrives = cargo * flown * (1 - lost);
         e.stock[k] += arrives;
         us.stock[k] += cargo * (1 - flown);
@@ -278,7 +294,7 @@ export function destroyersForBases(d: DipDraft & Partial<Pick<World, 'fleets' | 
   if (d.fleets && d.nextForceId !== undefined && from && live(d, 'United Kingdom')) {
     const n = Math.min(DESTROYERS, Math.floor(from.ships.escort));
     from.ships = { ...from.ships, escort: from.ships.escort - n };
-    const fleet: Fleet = { id: d.nextForceId, owner: 'United Kingdom', name: 'Town-class destroyers', zone: 'approaches', mission: 'escort', ships: { capital: 0, escort: n, submarine: 0 }, arrives: d.day + 30 };
+    const fleet: Fleet = { id: d.nextForceId, owner: 'United Kingdom', name: 'Town-class destroyers', zone: 'approaches', mission: 'escort', ships: { ...noShips(), escort: n }, arrives: d.day + 30 };
     d.fleets.push(fleet);
     d.nextForceId++;
   }
@@ -396,7 +412,7 @@ export function torch(d: DipDraft & Partial<Pick<World, 'fleets'>>): void {
   const italy = alive(d, 'Italy') && allied(d.diplomacy, de, 'Italy') && d.player !== 'Italy' ? 'Italy' : de;
   for (const p of partsOf(P('Corsica'))) if (d.controller[p] === 'France') d.controller[p] = italy;
   d.units = d.units.filter((u) => !(u.owner === 'France' && (zone.has(u.at) || PROVINCES[u.at].name === 'Corsica')));
-  if (d.fleets) for (const f of d.fleets) if (f.owner === 'France') f.ships = { capital: 0, escort: 0, submarine: 0 };
+  if (d.fleets) for (const f of d.fleets) if (f.owner === 'France') f.ships = noShips();
   note(d, 'war', 'Case Anton: Germany occupies the rest of France. At Toulon the French fleet scuttles itself rather than fall into German hands', [de, 'France']);
 }
 
@@ -419,7 +435,9 @@ export function runAmerica(d: DipDraft & Partial<Pick<World, 'fleets' | 'nextFor
     for (const key of [...d.wars]) {
       const [a, b] = key.split('|');
       const foe = a === uk ? b : b === uk ? a : null;
-      if (!foe || foe === dom || !EUROPEAN.has(foe) || fighting(d, dom, foe)) continue;
+      // From 1.10 also against Japan and Siam (pacific.ts): Australia and New Zealand fought in New Guinea and the Solomons, India's army in Burma.
+      const pacificFoe = !!d.story.pacific && ['Japan', 'Siam'].includes(foe ?? '');
+      if (!foe || foe === dom || !(EUROPEAN.has(foe) || pacificFoe) || fighting(d, dom, foe)) continue;
       // One line in the news for all of them (startWar writes one each).
       // (By id, not position: the log keeps only its last 80 entries.)
       const first = d.diplomacy.nextId;
@@ -462,12 +480,15 @@ export function runAmerica(d: DipDraft & Partial<Pick<World, 'fleets' | 'nextFor
 export function pearlHarbor(d: DipDraft): void {
   if (!americaAwake(d)) return;
   const jp = 'Japan';
-  if (!fired(d, 'pearl-harbor') && since(d, AMERICA.pearlHarbor) && alive(d, jp) && alive(d, US) && governmentOf(d, jp) === 'authoritarian' && !fighting(d, jp, US)) {
+  // From 1.10 Japan's attack is fought on the map (pacific.ts), and may come on another day or not at all.
+  const pacific = d.story.pacific;
+  if (!pacific && !fired(d, 'pearl-harbor') && since(d, AMERICA.pearlHarbor) && alive(d, jp) && alive(d, US) && governmentOf(d, jp) === 'authoritarian' && !fighting(d, jp, US)) {
     fire(d, 'pearl-harbor');
     shift(d.diplomacy, US, jp, -60);
     note(d, 'crisis', 'Japan attacks the American fleet at Pearl Harbor. The Pacific war is not fought on the map in this version, but America is united: its war support jumps', [US, jp]);
   }
-  if (!fired(d, 'pearl-harbor') || fired(d, 'axis-declares') || !since(d, AMERICA.germanyDeclares)) return;
+  const declares = pacific ? pacific.pearl !== undefined && d.day >= pacific.pearl + 4 : since(d, AMERICA.germanyDeclares);
+  if (!fired(d, 'pearl-harbor') || fired(d, 'axis-declares') || !declares) return;
   const de = 'Germany';
   if (d.player === de) return; // a German player is asked (story.ts)
   fire(d, 'axis-declares');

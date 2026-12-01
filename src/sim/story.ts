@@ -22,6 +22,7 @@
  *
  * Pure TypeScript with no UI. runStory changes the draft of the world that step() made.
  */
+import { clonePacific, embargo, PACIFIC, southernAttack, startPacific } from './pacific';
 import { CARDS, type HistoryCard } from '../content/history';
 import { AMERICA, axisDeclares, cashAndCarry, destroyersForBases, LEND_LEASE, LEND_LEASE_GOODS, lendLeaseAct, pearlHarbor, selectiveService, torch, torchBlocked, US } from './america';
 import { AGENDA, aimDay, dayOf, surpriseLanding } from './agenda';
@@ -138,13 +139,14 @@ export function startStory(start: StartId = '1936', history: 'close' | 'loose' =
   }
   return {
     start, history, drift, cards: [], fired: [], choices: {}, spain: { state: 'peace', balance: 0 }, effects: [], armistice: [], chapters: [], losses: {},
-    playerWar: { first: null, last: null, days: 0 }, greatWar: null, ended: null, endDay: FREE_FOR_ALL_DAYS, opportunist: false,
+    playerWar: { first: null, last: null, days: 0 }, greatWar: null, ended: null, endDay: FREE_FOR_ALL_DAYS, opportunist: false, pacific: startPacific(),
   };
 }
 
 export const cloneStory = (s: StoryState): StoryState => ({
   ...s, drift: { ...s.drift }, cards: [...s.cards], fired: [...s.fired], choices: { ...s.choices }, spain: { ...s.spain }, effects: [...s.effects], armistice: [...s.armistice],
   chapters: [...s.chapters], losses: { ...s.losses }, playerWar: { ...s.playerWar },
+  ...(s.pacific ? { pacific: clonePacific(s.pacific) } : {}),
 });
 
 /** The army effects in force today for one country, for the sidebar. */
@@ -547,6 +549,30 @@ const EVENTS: StoryEvent[] = [
     ],
     historical: () => 0,
     apply: (d, _me, option) => void (option === 0 && lendLeaseAct(d)),
+  },
+  {
+    id: 'usa-embargo', date: PACIFIC.embargo, for: [US],
+    when: (d) => !!d.story.pacific && d.story.pacific.embargo === null && alive(d, 'Japan') && governmentOf(d, 'Japan') === 'authoritarian' && !fighting(d, 'Japan', US),
+    title: () => 'Oil for Japan?',
+    text: () => `Japan has been at war in China for four years, and its troops have now moved into southern Indochina. It buys about four fifths of its oil from you, and has stored about two years\' worth.`,
+    options: () => [
+      { label: 'Freeze Japan\'s money and stop the oil', effect: 'What America really did, on 1 August 1941. The British and the Dutch follow. Japan\'s tanks start to empty: it must give up China or take the oil of the East Indies by force, and that means war with you.' },
+      { label: 'Keep selling', effect: 'Japan\'s war in China goes on, fuelled by your oil. There will be no attack on you for now.' },
+    ],
+    historical: () => 0,
+    apply: (d, _me, option) => void (option === 0 && embargo(d)),
+  },
+  {
+    id: 'strike-south', date: '1941-11-26', for: ['Japan'],
+    when: (d) => !!d.story.pacific && d.story.pacific.embargo !== null && alive(d, US) && !fighting(d, 'Japan', US),
+    title: () => 'The southern operation',
+    text: () => 'America, Britain and the Dutch have stopped selling you oil, and America demands that you leave China and Indochina. Your navy says its oil lasts about two years at war; your army will not give up China. The oil of the East Indies lies to the south, guarded by Singapore, the Philippines and the American fleet at Pearl Harbor. Your admirals have a plan to strike the American fleet first, on the same morning as the landings in the south.',
+    options: () => [
+      { label: 'Strike: Pearl Harbor and the south', effect: 'What Japan really did, on 7 December 1941. War with America, Britain and the Dutch. Your carriers hit the American battleships at Pearl Harbor and your army lands in Malaya, the Philippines and the East Indies. America\'s industry is many times yours.' },
+      { label: 'Wait', effect: 'No war with America for now. Your oil runs down month by month while the war in China goes on. You can still declare war yourself later.' },
+    ],
+    historical: () => 0,
+    apply: (d, _me, option) => void (option === 0 && southernAttack(d)),
   },
   {
     id: 'usa-germany', date: AMERICA.germanyDeclares, for: ['Germany'],

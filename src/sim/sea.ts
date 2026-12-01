@@ -58,10 +58,20 @@ export const SHORES: number[][] = ZONES.map((_, z) => PROVINCES.filter((p) => CO
 export const isCoastal = (province: number): boolean => COAST[province].length > 0;
 
 /** How much each kind of ship counts in a fight for a zone. */
-export const SHIP_POWER: Record<ShipKind, number> = { capital: 10, escort: 3, submarine: 1 };
-export const SHIP_KINDS: ShipKind[] = ['capital', 'escort', 'submarine'];
-export const shipCount = (f: Pick<Fleet, 'ships'>): number => f.ships.capital + f.ships.escort + f.ships.submarine;
-export const fleetPower = (f: Pick<Fleet, 'ships'>): number => SHIP_KINDS.reduce((a, k) => a + f.ships[k] * SHIP_POWER[k], 0);
+export const SHIP_POWER: Record<ShipKind, number> = { capital: 10, escort: 3, submarine: 1, carrier: 12 };
+export const SHIP_KINDS: ShipKind[] = ['capital', 'escort', 'submarine', 'carrier'];
+/** Ships of a fleet; a fleet saved before 1.10 has no carriers. */
+export const shipCount = (f: Pick<Fleet, 'ships'>): number => f.ships.capital + f.ships.escort + f.ships.submarine + (f.ships.carrier ?? 0);
+/**
+ * Aircraft carriers (1.10) bring their own planes: a carrier on patrol strikes enemy ships in the
+ * zones next to its own as well, at this share of its strength, without an air base on land.
+ */
+export const CARRIER_REACH = 0.5;
+/** Surface ships that can hold a zone and cover a landing: everything but submarines. */
+export const surfaceShips = (f: Pick<Fleet, 'ships'>): number => f.ships.capital + f.ships.escort + (f.ships.carrier ?? 0);
+/** An empty set of ships. */
+export const noShips = (): Record<ShipKind, number> => ({ capital: 0, escort: 0, submarine: 0, carrier: 0 });
+export const fleetPower = (f: Pick<Fleet, 'ships'>): number => SHIP_KINDS.reduce((a, k) => a + (f.ships[k] ?? 0) * SHIP_POWER[k], 0);
 
 /**
  * The zones a ship passes going from one zone to another by the quickest way, both ends included.
@@ -141,7 +151,7 @@ const OCEAN = ['approaches', 'biscay', 'iberian'].map((id) => ZONE_INDEX[id]);
  * they need overland. Countries not listed: 0.5 if they have
  * a coast, 0 if they have none.
  */
-const BY_SEA: Record<string, number> = { 'United Kingdom': 1, Ireland: 1, Italy: 0.8, Spain: 0.7, Portugal: 0.8, Greece: 0.8, France: 0.6, Germany: 0.1, Poland: 0.4, 'Soviet Union': 0.15, Norway: 0.8, Egypt: 0.8 };
+const BY_SEA: Record<string, number> = { 'United Kingdom': 1, Ireland: 1, Italy: 0.8, Spain: 0.7, Portugal: 0.8, Greece: 0.8, France: 0.6, Germany: 0.1, Poland: 0.4, 'Soviet Union': 0.15, Norway: 0.8, Egypt: 0.8, Japan: 0.9 };
 export const seaDependence = (country: string): number => (TRADE_ROUTE[country]?.length ? BY_SEA[country] ?? 0.5 : 0);
 
 /** The sea zones each country's imports cross, from the ocean to its home waters. Empty for countries without a coast. */
@@ -150,7 +160,8 @@ export const TRADE_ROUTE: Record<string, number[]> = (() => {
   for (const [name, home] of Object.entries(HOME_ZONES)) {
     // Outside Europe (1.7) a country's trade comes straight to its own coast, through the zone off its capital.
     if (!EUROPEAN.has(name)) {
-      out[name] = home.slice(0, 1);
+      // Japan's oil, rubber and ore came from the south (1.10): its convoys crossed the South China and East China Seas.
+      out[name] = name === 'Japan' ? ['southchina', 'eastchina', 'japanwaters'].map((z) => ZONES.findIndex((x) => x.id === z)) : home.slice(0, 1);
       continue;
     }
     let best: number[] | null = null;

@@ -84,7 +84,10 @@ const NAVY_MIX: Record<string, Partial<Record<LineKind, number>>> = {
   France: { escort: 0.02, capital: 0.01 },
   'Soviet Union': { submarine: 0.02, escort: 0.01 },
   // 1.9: the United States built escorts for the Atlantic and Lend-Lease; Canada's corvettes guarded a large part of the convoys.
-  'United States': { escort: 0.04, capital: 0.01 },
+  // 1.10: and the carriers of the Pacific war, 17 large and 9 light ones from 1942 to 1945 (besides scores of small escort carriers).
+  'United States': { escort: 0.04, capital: 0.01, carrier: 0.05 },
+  // 1.10: Japan put a third of its arms spending into the navy, carriers above all.
+  Japan: { carrier: 0.05, capital: 0.01, escort: 0.03, submarine: 0.01 },
   Canada: { escort: 0.08 },
 };
 /** Share of military factories building [fighters, bombers]. Germany built the biggest air force of the late 1930s; Britain put fighters first. */

@@ -9,7 +9,9 @@
  *
  *        strength lost = 1.5% x enemy fighting strength x luck (0.7 to 1.3)
  *
- *      where fighting strength = 10 per capital ship + 3 per escort + 1 per submarine. The
+ *      where fighting strength = 10 per capital ship + 3 per escort + 1 per submarine + 12 per
+ *      aircraft carrier (1.10). A carrier on patrol also strikes in the zones next to its own,
+ *      at half its strength (sea.ts CARRIER_REACH). The
  *      loss is spread over the fleet's ships. A fleet in port takes no part; a weaker fleet
  *      that stays at sea is ground down in a few weeks, so it should leave.
  *   2. The convoy war. Raiders (submarines above all) do not fight fleets; they sink merchant
@@ -42,9 +44,9 @@ import { COUNTRIES } from './countries';
 import { EUROPE_SIZE, EUROPEAN, PROVINCES } from './map';
 import { modsOf, type Mods } from './mods';
 import { Rng } from './rng';
-import { COAST, EUROPE_ZONES, europeanSeas, sailDays, fleetPower, HOME_ZONES, seaPicture, seaRoute, shipCount, SHIP_KINDS, TRADE_ROUTE, ZONE_INDEX, zonePath, ZONES, type SeaPicture } from './sea';
+import { CARRIER_REACH, COAST, EUROPE_ZONES, europeanSeas, sailDays, fleetPower, HOME_ZONES, noShips, seaPicture, seaRoute, shipCount, SHIP_KINDS, SHIP_POWER, surfaceShips, TRADE_ROUTE, ZONE_INDEX, zonePath, ZONES, type SeaPicture } from './sea';
 import type { Economy, Fleet, FleetMission, ForceEvent, Order, ShipKind, Strike, Unit, World } from './types';
-import { atWar, enemiesOf } from './war';
+import { atWar, enemiesOf, warKey } from './war';
 
 /** Share of the enemy's fighting strength a fleet loses each day of battle. */
 export const NAVAL_DAMAGE = 0.015;
@@ -60,7 +62,7 @@ export const LANDING_PREP_DAYS = 14;
 /** Divisions that can prepare a landing through one zone at once: this many, plus one for each friendly surface ship there. */
 export const LANDING_BASE = 2;
 /** Damage a day one ship adds to a battle on the coast it shells, by kind, and the most one side's fleets can add. */
-export const SHELL_POWER: Record<ShipKind, number> = { capital: 3, escort: 0.5, submarine: 0 };
+export const SHELL_POWER: Record<ShipKind, number> = { capital: 3, escort: 0.5, submarine: 0, carrier: 3 };
 export const SHELL_MAX = 20;
 /** Share of its ships a shelling fleet loses each day to the shore batteries. */
 export const SHELL_LOSS = 0.003;
@@ -75,8 +77,12 @@ export const MISSION_NOTE: Record<FleetMission, string> = {
   port: 'Safe in harbour, but it controls nothing.',
 };
 
-/** The navies of 1936 in rough numbers: [name, zone, capital ships, escorts, submarines]. Escorts and submarines are counted in flotillas. */
-const START_FLEETS: Record<string, [string, string, number, number, number][]> = {
+/**
+ * The navies of 1936 in rough numbers: [name, zone, capital ships, escorts, submarines, carriers].
+ * Escorts and submarines are counted in flotillas. Carriers are counted apart only for the Pacific
+ * navies (1.10); Britain's and France's few are still among their capital ships.
+ */
+const START_FLEETS: Record<string, [string, string, number, number, number, number?][]> = {
   'United Kingdom': [['Home Fleet', 'north', 7, 10, 3], ['Channel Force', 'channel', 1, 5, 0], ['Western Approaches Command', 'approaches', 1, 8, 0], ['Gibraltar Squadron', 'westmed', 2, 3, 0], ['Mediterranean Fleet', 'eastmed', 4, 6, 2]],
   France: [['Atlantic Fleet', 'biscay', 3, 6, 3], ['Mediterranean Fleet', 'westmed', 4, 8, 5]],
   Italy: [['1st Squadron', 'centralmed', 3, 6, 6], ['2nd Squadron', 'tyrrhenian', 1, 6, 4]],
@@ -95,8 +101,9 @@ const START_FLEETS: Record<string, [string, string, number, number, number][]> =
   Romania: [['Fleet', 'black', 0, 2, 0]],
   Portugal: [['Fleet', 'iberian', 0, 2, 0]],
   // The rest of the world (1.7).
-  Japan: [['Combined Fleet', 'japanwaters', 10, 12, 5], ['China Area Fleet', 'eastchina', 0, 4, 0]],
-  'United States': [['Battle Force', 'westcoast', 9, 12, 4], ['Atlantic Squadron', 'eastcoast', 3, 5, 2], ['Asiatic Fleet', 'southchina', 0, 2, 1]],
+  // Japan had 9 battleships and 4 carriers in 1936; the United States 15 battleships, most in the Pacific, and 4 carriers.
+  Japan: [['Combined Fleet', 'japanwaters', 9, 12, 5, 4], ['China Area Fleet', 'eastchina', 0, 4, 0]],
+  'United States': [['Battle Force', 'westcoast', 9, 12, 4, 3], ['Atlantic Squadron', 'eastcoast', 3, 5, 2, 1], ['Asiatic Fleet', 'southchina', 0, 2, 1]],
   Australia: [['Squadron', 'tasman', 0, 2, 0]],
   Argentina: [['Fleet', 'southatlantic', 0, 2, 0]],
   Brazil: [['Fleet', 'brazil', 0, 2, 0]],
@@ -106,8 +113,8 @@ const START_FLEETS: Record<string, [string, string, number, number, number][]> =
 export function startFleets(countries = COUNTRIES, firstId = 0): Fleet[] {
   const fleets: Fleet[] = [];
   for (const c of countries) {
-    for (const [name, zone, capital, escort, submarine] of START_FLEETS[c.name] ?? []) {
-      fleets.push({ id: firstId + fleets.length, owner: c.name, name, zone, mission: capital + escort === 0 ? 'raid' : 'patrol', ships: { capital, escort, submarine }, arrives: 0 });
+    for (const [name, zone, capital, escort, submarine, carrier = 0] of START_FLEETS[c.name] ?? []) {
+      fleets.push({ id: firstId + fleets.length, owner: c.name, name, zone, mission: capital + escort + carrier === 0 ? 'raid' : 'patrol', ships: { capital, escort, submarine, carrier }, arrives: 0 });
     }
   }
   return fleets;
@@ -165,8 +172,12 @@ export function navalPicture(w: NavalView, friends: Map<string, Set<string>>, na
     const share = MISSION_POWER[f.mission];
     if (!share || !arrived(f, w.day)) continue;
     const z = ZONE_INDEX[f.zone];
-    power[z].set(f.owner, (power[z].get(f.owner) ?? 0) + fleetPower(f) * share * (1 + mods(f.owner).navalPower));
-    ships[z].set(f.owner, (ships[z].get(f.owner) ?? 0) + f.ships.capital + f.ships.escort);
+    const boost = 1 + mods(f.owner).navalPower;
+    power[z].set(f.owner, (power[z].get(f.owner) ?? 0) + fleetPower(f) * share * boost);
+    ships[z].set(f.owner, (ships[z].get(f.owner) ?? 0) + surfaceShips(f));
+    // Carriers on patrol send their planes over the zones next door (1.10).
+    const carriers = f.mission === 'patrol' ? f.ships.carrier ?? 0 : 0;
+    if (carriers > 0) for (const n of ZONES[z].neighbours) power[n].set(f.owner, (power[n].get(f.owner) ?? 0) + carriers * SHIP_POWER.carrier * CARRIER_REACH * boost);
   }
   return seaPicture(w, power, ships, friends);
 }
@@ -221,9 +232,10 @@ export function homeZone(controller: string[], country: string): number | null {
   return null;
 }
 
-const shipWord = (n: number, kind: ShipKind): string => `${n} ${kind === 'capital' ? (n === 1 ? 'capital ship' : 'capital ships') : kind === 'escort' ? (n === 1 ? 'escort flotilla' : 'escort flotillas') : n === 1 ? 'submarine flotilla' : 'submarine flotillas'}`;
+const SHIP_WORDS: Record<ShipKind, [string, string]> = { capital: ['capital ship', 'capital ships'], escort: ['escort flotilla', 'escort flotillas'], submarine: ['submarine flotilla', 'submarine flotillas'], carrier: ['aircraft carrier', 'aircraft carriers'] };
+const shipWord = (n: number, kind: ShipKind): string => `${n} ${SHIP_WORDS[kind][n === 1 ? 0 : 1]}`;
 /** A fleet's ships in words, e.g. "3 capital ships, 6 escort flotillas". */
-export const describeFleet = (f: Pick<Fleet, 'ships'>): string => SHIP_KINDS.filter((k) => Math.round(f.ships[k]) > 0).map((k) => shipWord(Math.round(f.ships[k]), k)).join(', ') || 'no ships fit for sea';
+export const describeFleet = (f: Pick<Fleet, 'ships'>): string => SHIP_KINDS.filter((k) => Math.round(f.ships[k] ?? 0) > 0).map((k) => shipWord(Math.round(f.ships[k]), k)).join(', ') || 'no ships fit for sea';
 
 /** One day of the war at sea. */
 export function runNavy(d: ForceDraft, europe: Rng, sea: SeaPicture, friends: Map<string, Set<string>>, far: Rng = europe): void {
@@ -284,15 +296,27 @@ export function runNavy(d: ForceDraft, europe: Rng, sea: SeaPicture, friends: Ma
     if (d.capitulated.includes(name)) continue;
     const target = enemiesOf(d, name).length ? tradeRoute(d, sea, friends, name).lost : 0;
     e.blockade = Math.abs(target - e.blockade) < 0.005 ? target : e.blockade + 0.1 * (target - e.blockade);
+    // At war with Japan (1.10), America's new carriers, battleships and submarines go to the Pacific Fleet, from the yards of the west coast.
+    const pacific = name === 'United States' && d.wars.includes(warKey('Japan', name)) ? ZONE_INDEX.westcoast : null;
     for (const k of SHIP_KINDS) {
       while (e.stock[k] >= 1) {
+        if (pacific !== null && k !== 'escort') {
+          let f = d.fleets.find((x) => x.owner === name && x.zone === 'westcoast' && x.mission !== 'raid' && k !== 'submarine') ?? d.fleets.find((x) => x.owner === name && x.zone === 'westcoast' && k === 'submarine' && x.mission === 'raid');
+          if (!f) {
+            f = { id: d.nextForceId++, owner: name, name: k === 'submarine' ? 'Pacific Submarine Force' : 'Pacific Fleet', zone: 'westcoast', mission: k === 'submarine' ? 'raid' : 'patrol', ships: noShips(), arrives: d.day };
+            d.fleets.push(f);
+          }
+          f.ships[k] += 1;
+          e.stock[k] -= 1;
+          continue;
+        }
         const zone = homeZone(d.controller, name);
         if (zone === null) break;
         const mine = d.fleets.filter((f) => f.owner === name);
         // Submarines join the raiders if there are any; surface ships join a fleet at home.
         let fleet = k === 'submarine' ? mine.find((f) => f.mission === 'raid') ?? mine.find((f) => f.ships.submarine > 0) : mine.find((f) => f.mission !== 'raid' && ZONE_INDEX[f.zone] === zone) ?? mine.find((f) => f.mission !== 'raid');
         if (!fleet) {
-          fleet = { id: d.nextForceId++, owner: name, name: k === 'submarine' ? 'Submarine Flotilla' : 'Reserve Fleet', zone: ZONES[zone].id, mission: k === 'submarine' ? 'raid' : 'port', ships: { capital: 0, escort: 0, submarine: 0 }, arrives: d.day };
+          fleet = { id: d.nextForceId++, owner: name, name: k === 'submarine' ? 'Submarine Flotilla' : 'Reserve Fleet', zone: ZONES[zone].id, mission: k === 'submarine' ? 'raid' : 'port', ships: noShips(), arrives: d.day };
           d.fleets.push(fleet);
         }
         fleet.ships[k] += 1;
@@ -330,7 +354,7 @@ export function giveFleetOrder(d: Pick<ForceDraft, 'fleets' | 'day' | 'nextForce
   if (o.to !== null && (!to || to.owner !== f.owner || to.zone !== f.zone || to === f)) return;
   if (!to) {
     const count = d.fleets.filter((x) => x.owner === f.owner).length + 1;
-    to = { id: d.nextForceId++, owner: f.owner, name: `Squadron ${count}`, zone: f.zone, mission: f.mission, ships: { capital: 0, escort: 0, submarine: 0 }, arrives: f.arrives };
+    to = { id: d.nextForceId++, owner: f.owner, name: `Squadron ${count}`, zone: f.zone, mission: f.mission, ships: noShips(), arrives: f.arrives };
     d.fleets.push(to);
   }
   f.ships[o.kind] -= n;

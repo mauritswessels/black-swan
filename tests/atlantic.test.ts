@@ -62,7 +62,7 @@ describe('America and the Dominions in Story mode (1.9)', () => {
     expect(d.economies[US].lendLease).toBe(LEND_LEASE_MAX);
     // A month's aid waiting, and German submarines raiding the Western Approaches.
     d.economies[US].aid = { infantry: 2, fighter: 1, capital: 0.5 };
-    d.fleets.push({ id: 999, owner: 'Germany', name: 'U-boats', zone: 'approaches', mission: 'raid', ships: { capital: 0, escort: 0, submarine: 20 }, arrives: 0 });
+    d.fleets.push({ id: 999, owner: 'Germany', name: 'U-boats', zone: 'approaches', mission: 'raid', ships: { capital: 0, escort: 0, submarine: 20, carrier: 0 }, arrives: 0 });
     const friends = allianceMap(d.diplomacy);
     const before = { inf: d.economies['United Kingdom'].stock.infantry, cap: d.economies[US].stock.capital };
     shipAid(d, navalPicture(d, friends), friends);
@@ -95,6 +95,9 @@ describe('America and the Dominions in Story mode (1.9)', () => {
   it('after Pearl Harbor, Germany and Italy declare war on America, which joins the Allies', () => {
     const d = draft(war(at(w, '1941-12-11'), ['United Kingdom', 'Germany'], ['United Kingdom', 'Italy'], ['Soviet Union', 'Germany']));
     d.diplomacy.pacts.push({ kind: 'alliance', a: 'Germany', b: 'Italy', since: 0 });
+    // Japan struck four days ago (1.10: the attack itself is pacific.ts's).
+    d.story.fired = [...d.story.fired, 'pearl-harbor'];
+    d.story.pacific!.pearl = d.day - 4;
     pearlHarbor(d);
     expect(d.story.fired).toEqual(expect.arrayContaining(['pearl-harbor', 'axis-declares']));
     expect(atWar(d, 'Germany', US)).toBe(true);

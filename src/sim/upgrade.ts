@@ -16,6 +16,8 @@
  * the world is added as it stood in 1936, with its countries' armies, fleets, air wings,
  * factories and economies, but those countries stay asleep for the rest of the game. The
  * outposts of the countries already on the map (India, Siberia...) go to their 1936 owners.
+ * Saves from before 1.10 have no aircraft carriers: every fleet gets none, and every country an
+ * empty carrier line and store (the save version stays 15).
  */
 import { WORLD_COUNTRIES } from './countries';
 import { LINE_START } from './economy';
@@ -45,9 +47,14 @@ export function upgradeWorld(w: World): World {
   });
   const economies: Record<string, Economy> = {};
   for (const [name, e] of Object.entries(w.economies)) {
-    economies[name] = e.stock.airborne === undefined || !e.lines.airborne ? { ...e, stock: { ...e.stock, airborne: e.stock.airborne ?? 0 }, lines: { ...e.lines, airborne: e.lines.airborne ?? { factories: 0, efficiency: LINE_START } } } : e;
+    let x = e.stock.airborne === undefined || !e.lines.airborne ? { ...e, stock: { ...e.stock, airborne: e.stock.airborne ?? 0 }, lines: { ...e.lines, airborne: e.lines.airborne ?? { factories: 0, efficiency: LINE_START } } } : e;
+    // Aircraft carriers (1.10): an empty line and store.
+    if (x.stock.carrier === undefined || !x.lines.carrier) x = { ...x, stock: { ...x.stock, carrier: x.stock.carrier ?? 0 }, lines: { ...x.lines, carrier: x.lines.carrier ?? { factories: 0, efficiency: LINE_START } } };
+    economies[name] = x;
   }
-  return { ...w, battles, economies, replay: w.replay ?? startReplay(w.controller, w.day), armies: w.armies ?? [], nextArmyId: w.nextArmyId ?? 0, strikes: w.strikes ?? [], nextStrikeId: w.nextStrikeId ?? 0 };
+  // Fleets saved before 1.10 have no carriers.
+  const fleets = w.fleets.some((f) => f.ships.carrier === undefined) ? w.fleets.map((f) => (f.ships.carrier === undefined ? { ...f, ships: { ...f.ships, carrier: 0 } } : f)) : w.fleets;
+  return { ...w, battles, economies, fleets, replay: w.replay ?? startReplay(w.controller, w.day), armies: w.armies ?? [], nextArmyId: w.nextArmyId ?? 0, strikes: w.strikes ?? [], nextStrikeId: w.nextStrikeId ?? 0 };
 }
 
 /**

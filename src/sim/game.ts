@@ -12,6 +12,8 @@ import { aiDiplomacyOrders, plannedWars } from './agenda';
 import { aiOrders, foeInTheatre, splitTheatres } from './ai';
 import { enemiesOf } from './war';
 import { aiForceOrders } from './aiForces';
+import { garrisonOrders } from './pacific';
+import { waveLandings } from './pacificAi';
 import { allianceMap, isDiplomacyOrder } from './diplomacy';
 import { pictures } from './forces';
 import { allAiEconomyOrders } from './aiEconomy';
@@ -60,6 +62,10 @@ export function advance(w: World, playerOrders: Order[] = []): World {
     ...aiOrders(w, c, { sea: seen?.sea, air: seen?.air.battle, planned: planned.get(c) }),
     ...(farWar(c) ? aiOrders(w, c, { sea: seen?.sea, air: seen?.air.battle, planned: planned.get(c), theatre: 'world' }) : []),
     ...(seen && friends && fighting.includes(c) ? [...aiForceOrders(w, c, seen.sea, friends), ...aiDropOrders(w, c, friends, seen)] : []),
+    // An AI Japan garrisons its island perimeter (1.10, pacific.ts).
+    ...(seen && c === 'Japan' ? garrisonOrders(w, seen.sea) : []),
+    // And the Pacific landings go in on their timetable (pacificAi.ts).
+    ...(seen && friends && fighting.includes(c) ? waveLandings(w, c, seen.sea, friends) : []),
   ]);
   // The player's armies carry out their orders (armies.ts). Orders the player gives by hand today come after, so they win.
   const generals = [...new Set((w.armies ?? []).map((a) => a.owner))].sort();

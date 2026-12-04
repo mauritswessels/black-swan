@@ -4,6 +4,7 @@
  */
 import { americaAwake, recipients, routeName, US } from '../../sim/america';
 import { modsOf } from '../../sim/mods';
+import { OIL, oilWords, pacificOn } from '../../sim/pacific';
 import type { ReactNode } from 'react';
 import {
   BUILD_COST, BUILDERS_PER_PROJECT, cannotRaise, LEND_LEASE_MAX, FORCE_UPKEEP, CONSCRIPTION, conscriptionBlocked, economyView, FACTORY_COST, KIT_COST, MEN_PER_DIVISION, musterPoint, payLevel, WAR_RATE_CAP, TAX_MAX, TAX_MIN, TAX_STABILITY, TRAINING_DAYS, UNIT_TYPES, UPKEEP, WAR_UPKEEP,
@@ -27,9 +28,9 @@ const pct = (x: number, digits = 0) => `${x.toFixed(digits)}%`;
 const signed = (x: number, digits = 1) => `${x >= 0 ? '+' : '-'}${Math.abs(x).toFixed(digits)}`;
 const men = (thousands: number) => `${(Math.round(thousands) * 1000).toLocaleString('en-GB')} men`;
 const NAME: Record<UnitType, string> = { infantry: 'Infantry', armour: 'Armour', artillery: 'Artillery', airborne: 'Paratroopers' };
-const FORCE_LINES = ['fighter', 'bomber', 'capital', 'escort', 'submarine'] as const;
-const FORCE_NAME: Record<(typeof FORCE_LINES)[number], string> = { fighter: 'Fighters', bomber: 'Bombers', capital: 'Capital ships', escort: 'Escorts', submarine: 'Submarines' };
-const FORCE_ONE: Record<(typeof FORCE_LINES)[number], string> = { fighter: 'wing of fighters', bomber: 'wing of bombers', capital: 'capital ship', escort: 'escort flotilla', submarine: 'submarine flotilla' };
+const FORCE_LINES = ['fighter', 'bomber', 'capital', 'carrier', 'escort', 'submarine'] as const;
+const FORCE_NAME: Record<(typeof FORCE_LINES)[number], string> = { fighter: 'Fighters', bomber: 'Bombers', capital: 'Capital ships', carrier: 'Aircraft carriers', escort: 'Escorts', submarine: 'Submarines' };
+const FORCE_ONE: Record<(typeof FORCE_LINES)[number], string> = { fighter: 'wing of fighters', bomber: 'wing of bombers', capital: 'capital ship', carrier: 'aircraft carrier', escort: 'escort flotilla', submarine: 'submarine flotilla' };
 const year = (w: World, day: number) => {
   const d = new Date(`${w.startDate}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + day);
@@ -441,7 +442,14 @@ export function ProductionPanel({ w, me }: { w: World; me: string }) {
         <Row label="Steel: have / need" value={`${v.steel.have.toFixed(1)} / ${v.steel.need.toFixed(1)}`} bar={v.steel.need > 0 ? Math.min(100, (v.steel.have / v.steel.need) * 100) : 100} warn={v.steel.have < v.steel.need} />
         {v.blockade > 0.005 && <Row label="Imports sunk at sea" value={pct(v.blockade * 100)} bar={v.blockade * 100} warn />}
         <Row label="Oil: have / need" value={`${v.oil.have.toFixed(1)} / ${v.oil.need.toFixed(1)}`} bar={v.oil.need > 0 ? Math.min(100, (v.oil.have / v.oil.need) * 100) : 100} warn={v.oil.have < v.oil.need} />
+        {me === 'Japan' && pacificOn(w) && w.story.pacific && <Row label="Oil reserve of the fleet and army" value={oilWords(w.story.pacific)} bar={Math.min(100, (w.story.pacific.oil / OIL.cap) * 100)} warn={w.story.pacific.oil < 6} />}
       </div>
+      {me === 'Japan' && pacificOn(w) && w.story.pacific && (
+        <p className="sb-fine">
+          Japan bought most of its oil from America. {w.story.pacific.embargo === null ? 'For now it buys what it needs and stores the rest.' : 'Since the embargo only its own wells and the oil fields of the East Indies it holds can refill the tanks, and submarines sink tankers on the way home.'} With the tanks empty the fleet stays in harbour and the army fights short of fuel.
+          {w.story.pacific.month ? ` Last month: ${w.story.pacific.month.used.toFixed(1)} months' worth used, ${(w.story.pacific.month.home + w.story.pacific.month.bought + w.story.pacific.month.indies).toFixed(2)} came in${w.story.pacific.month.sunk > 0.005 ? `, ${w.story.pacific.month.sunk.toFixed(2)} sunk on the way` : ''}.` : ''}
+        </p>
+      )}
       <Toggle on={e.imports} onChange={(on) => order({ type: 'setImports', on })}>
         Buy what is missing abroad
       </Toggle>

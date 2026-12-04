@@ -125,7 +125,7 @@ export function fireSupport(w: FireView, p: Pictures, friends: Map<string, Set<s
     if (!COAST[f.target]?.includes(z)) continue;
     const status = p.sea.status(f.owner, z);
     if (status === 'enemy') continue;
-    const power = SHIP_KINDS.reduce((a, k) => a + f.ships[k] * SHELL_POWER[k], 0) * (1 + modsOf(w.economies[f.owner]).navalPower) * (status === 'contested' ? 0.5 : 1);
+    const power = SHIP_KINDS.reduce((a, k) => a + (f.ships[k] ?? 0) * SHELL_POWER[k], 0) * (1 + modsOf(w.economies[f.owner]).navalPower) * (status === 'contested' ? 0.5 : 1);
     if (power > 0) (shelling.get(f.target) ?? shelling.set(f.target, []).get(f.target)!).push({ owner: f.owner, power, fleet: f.id });
   }
   const onSide = (c: string, side: string[], other: string[]) => (side.includes(c) || side.some((s) => friends.get(s)?.has(c))) && other.some((o) => atWar(w, c, o));

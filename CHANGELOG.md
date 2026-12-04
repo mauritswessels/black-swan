@@ -3,6 +3,59 @@
 Versions from 1.0.0 on are numbered. Each one starts with a heading like `## 1.0.1: What it brings`;
 that section becomes the notes on the GitHub release and on the update card in the app.
 
+## 1.10.0: The Pacific war (2026-12-01)
+
+The fourth part of Stage M. In Story mode the war with Japan is now fought on the map, from
+Indochina in 1940 to Japan's surrender in 1945.
+
+- **The road to Pearl Harbor.** Japanese troops enter northern Indochina in September 1940 and
+  the south in July 1941, by agreement with Vichy France. On 1 August 1941 America stops selling
+  Japan oil and the British and Dutch follow (a decision, if you lead America). Britain, America
+  and the Dutch reinforce Malaya, Burma, the Philippines and the East Indies.
+- **Japan's oil clock.** Japan bought about four fifths of its oil from America. It now has an
+  oil reserve, in months of its wartime needs: about 18 months at the embargo. After that only
+  its own small wells and the oil fields of the East Indies it holds (wrecked at first, repaired
+  month by month) refill the tanks, and American submarines sink the tankers on the way home.
+  With the tanks empty its fleet stays in harbour and its army fights short of fuel. A Japanese
+  player sees the reserve on the Production panel.
+- **7 December 1941.** An AI Japan whose oil has been cut off strikes Pearl Harbor and goes to
+  war with America, Britain and the Dutch on the same morning (a decision, if you lead Japan).
+  The battleships in Hawaiian waters and the aircraft on Hawaii and Luzon are hit; the carriers
+  are at sea. Japan's Southern Army leaves China, and its landings in Malaya, the Philippines,
+  Borneo, Celebes, Sumatra, Java, Rabaul and New Guinea go in on their real timetable. Siam
+  lets the Japanese through and declares war on Britain and America in January 1942. Germany
+  and Italy declare war on America four days after the attack, whenever it comes.
+- **The Dutch fight on.** The Netherlands surrendered in 1940, but its government in exile kept
+  the East Indies in the war. A country beaten at home that still holds colonies now fights on
+  from them, without an economy of its own, and gives up only when it loses the last of them.
+- **The road back.** Australian troops go to Papua, and the American and Australian landings
+  follow on their real dates: Guadalcanal, the Gilberts, the Marshalls, Saipan and Guam, Peleliu,
+  Leyte, Luzon, Iwo Jima and Okinawa, Lae and Borneo, and the British return to Rangoon. At war
+  with Japan, America's new carriers, battleships and submarines join a Pacific Fleet on the
+  west coast. An AI Japan garrisons its island perimeter. A cut-off island garrison lives on its
+  stores (30% supply) instead of starving at once. The Indian Army grows during the war.
+- **The end.** Three months after Germany's surrender (and not before May 1945, as promised at
+  Yalta) the Soviet Union renounces its neutrality pact and attacks Manchuria. Japan surrenders
+  when its war is plainly lost: the Marianas, Luzon, Iwo Jima and Okinawa gone, its oil gone,
+  Germany beaten and the Soviet Union in the war. Its conquests go back to their owners, and
+  Siam makes peace and returns what it took. Neither side makes a separate peace before that.
+  The atomic bombs are not something a player can order.
+- **Aircraft carriers** are a fourth kind of ship. One counts 12 in a fight for a sea zone, and
+  a carrier fleet on patrol also strikes the zones around it with half its power. Japan starts
+  with four, America with four. Europe's few carriers are still counted as capital ships.
+- **Aid to China** goes no faster than the roads can carry it: the Burma Road until Burma falls,
+  then the Hump airlift from India, small at first and growing through the war. What cannot get
+  through waits in America. China now gets about a tenth as much as Britain instead of nearly as
+  much.
+- Japan's army goes only where it really went in the south (Malaya, Burma, the Philippines, the
+  East Indies and New Guinea, and from March 1944 Assam), unless you lead it. Small countries of
+  Europe and the Middle East are no longer drawn into Japan's war by their pacts with Britain, and
+  the Soviet Union keeps its neutrality pact with Japan until 1945.
+- Saves from 1.9 load: their fleets and factories get carriers (none), and their Pacific war
+  stays as in 1.9 (Pearl Harbor in the news only). Start a new Story game for the Pacific war.
+- Balance report: docs/balance-stage-m4.md. In AI-only runs Japan takes the East Indies in early
+  1942 and surrenders in the spring of 1945; the war in Europe plays as in 1.9.
+
 ## 1.9.0: America and the Atlantic (2026-11-24)
 
 The third part of Stage M. In Story mode the United States and the British Dominions (Canada,

@@ -121,7 +121,7 @@ describe('control of the sea', () => {
     w = give(w, { type: 'transfer', fleet: home.id, to: null, kind: 'submarine', count: home.ships.submarine });
     expect(w.fleets).toHaveLength(n + 1);
     const subs = w.fleets[w.fleets.length - 1];
-    expect(subs.ships).toEqual({ capital: 0, escort: 0, submarine: home.ships.submarine });
+    expect(subs.ships).toEqual({ capital: 0, escort: 0, carrier: 0, submarine: home.ships.submarine });
     w = give(w, { type: 'transfer', fleet: subs.id, to: home.id, kind: 'submarine', count: subs.ships.submarine });
     expect(w.fleets).toHaveLength(n);
     expect(w.fleets.find((f) => f.id === home.id)!.ships).toEqual(home.ships);

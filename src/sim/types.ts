@@ -5,8 +5,12 @@ export type Government = 'democracy' | 'authoritarian' | 'fascist' | 'communist'
 /** Paratroopers (airborne) need the Airborne forces technology (research.ts) and can drop behind the enemy's line (strike.ts). */
 export type UnitType = 'infantry' | 'armour' | 'artillery' | 'airborne';
 export type Mode = 'story' | 'freeForAll';
-/** Warships are counted by kind: capital ships (battleships and carriers), escorts (cruisers and destroyers) and submarines. */
-export type ShipKind = 'capital' | 'escort' | 'submarine';
+/**
+ * Warships are counted by kind: capital ships (battleships and battlecruisers), escorts (cruisers
+ * and destroyers), submarines, and (1.10) aircraft carriers. Before 1.10 the few carriers of Europe's
+ * navies were counted as capital ships, and they still are.
+ */
+export type ShipKind = 'capital' | 'escort' | 'submarine' | 'carrier';
 export type PlaneKind = 'fighter' | 'bomber';
 /** Everything a production line can make: equipment for a division, aircraft for a wing, or a warship. */
 export type LineKind = UnitType | PlaneKind | ShipKind;
@@ -574,6 +578,8 @@ export interface StoryState {
   farEast?: number;
   /** American aid shipped across the oceans (1.9, america.ts): the last month's convoys, and the totals so far. */
   lendLease?: LendLeaseRecord;
+  /** The Pacific war (1.10, pacific.ts): Japan's oil, the embargo, governments in exile. Missing in older saves: the Pacific war stays as it was in 1.9. */
+  pacific?: import('./pacific').PacificState;
 }
 
 /** One month's convoys of American aid to one country, by one route, in factory-days of equipment (KIT_COST). */

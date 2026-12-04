@@ -31,7 +31,7 @@ export const PLANE_KINDS: PlaneKind[] = ['fighter', 'bomber'];
 /** Everything a production line can make, in the order the Production panel lists it. */
 export const LINE_KINDS: LineKind[] = [...UNIT_TYPES, ...PLANE_KINDS, ...SHIP_KINDS];
 /** What a wing or a ship costs to keep each month, in millions at 1936 prices (three times that at war, like the army). */
-export const FORCE_UPKEEP: Record<PlaneKind | ShipKind, number> = { fighter: 0.12, bomber: 0.15, capital: 0.08, escort: 0.02, submarine: 0.02 };
+export const FORCE_UPKEEP: Record<PlaneKind | ShipKind, number> = { fighter: 0.12, bomber: 0.15, capital: 0.08, escort: 0.02, submarine: 0.02, carrier: 0.1 };
 /** How much of a sea-trading country's consumer goods are lost when all its imports are sunk. */
 export const BLOCKADE_GOODS = 0.5;
 
@@ -70,7 +70,7 @@ export const PAY_LEVEL: Readonly<Record<string, number>> = Object.fromEntries(
 export const payLevel = (country: string): number => PAY_LEVEL[country] ?? 1;
 
 /** Factory-days of work to equip one division. */
-export const KIT_COST: Record<LineKind, number> = { infantry: 120, armour: 300, artillery: 180, airborne: 220, fighter: 80, bomber: 120, capital: 800, escort: 160, submarine: 130 };
+export const KIT_COST: Record<LineKind, number> = { infantry: 120, armour: 300, artillery: 180, airborne: 220, fighter: 80, bomber: 120, capital: 800, escort: 160, submarine: 130, carrier: 700 };
 /** Days to train a new division once its equipment and men are ready. */
 export const TRAINING_DAYS: Record<UnitType, number> = { infantry: 30, armour: 60, artillery: 40, airborne: 75 };
 /** A new division arrives with this much organisation: it needs a few weeks to shake down. */
@@ -370,7 +370,7 @@ export function tallies(w: Holdings): Map<string, Tally> {
   const out = new Map<string, Tally>();
   const get = (name: string): Tally => {
     let t = out.get(name);
-    if (!t) out.set(name, (t = { civ: 0, mil: 0, steel: 0, oil: 0, population: 0, homeLost: 0, divisions: { infantry: 0, armour: 0, artillery: 0, airborne: 0 }, wings: { fighter: 0, bomber: 0 }, ships: { capital: 0, escort: 0, submarine: 0 }, bombed: 0 }));
+    if (!t) out.set(name, (t = { civ: 0, mil: 0, steel: 0, oil: 0, population: 0, homeLost: 0, divisions: { infantry: 0, armour: 0, artillery: 0, airborne: 0 }, wings: { fighter: 0, bomber: 0 }, ships: { capital: 0, escort: 0, submarine: 0, carrier: 0 }, bombed: 0 }));
     return t;
   };
   const standing = new Map<string, number>();
@@ -406,7 +406,7 @@ export function tallies(w: Holdings): Map<string, Tally> {
   // The Soviet army in the Far East is off the map, but it is still paid for (story.ts).
   if (w.story?.farEast) get('Soviet Union').divisions.infantry += w.story.farEast;
   for (const x of w.wings ?? []) get(x.owner).wings[x.type]++;
-  for (const f of w.fleets ?? []) for (const k of SHIP_KINDS) get(f.owner).ships[k] += f.ships[k];
+  for (const f of w.fleets ?? []) for (const k of SHIP_KINDS) get(f.owner).ships[k] += f.ships[k] ?? 0;
   for (const [name, t] of out) t.bombed = t.bombed > 0 ? t.bombed / Math.max(1, standing.get(name) ?? 1) : 0;
   return out;
 }

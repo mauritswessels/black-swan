@@ -44,6 +44,13 @@ export interface Operation {
   ends?: (w: World) => boolean;
   /** One line on what really happened, for the reports. */
   history: string;
+  /**
+   * One of the landings of the Pacific war (1.10): it may go in while other landings are under
+   * way, so that Japan's southern attack and the American island road can land in several places
+   * at once, and the fleet for it may come from home waters. A small one (`size` under 4) lands
+   * on an island with the divisions it has.
+   */
+  wave?: boolean;
 }
 
 const P = (name: string): number => PROVINCES.find((q) => q.name === name)!.id;
@@ -172,6 +179,7 @@ export const OPERATIONS: Operation[] = [
     ends: (w) => w.day >= dayOf(w.startDate, '1943-06-01'),
     history: 'South African divisions fought in East Africa and the Western Desert: the 2nd was captured at Tobruk in June 1942, the 1st fought at El Alamein. Only volunteers served abroad.',
   },
+  ...pacificOperations(),
   // ----- East Asia (1.8) -----
   {
     id: 'op-shanghai', by: 'Japan', kind: 'landing', date: '1937-08-13', until: '1939-12-31',
@@ -186,6 +194,59 @@ export const OPERATIONS: Operation[] = [
     history: 'On 12 October 1938 Japanese troops landed at Bias Bay and took Canton nine days later, closing China\'s last big port. Wuhan fell the same week, and the government moved to Chungking.',
   },
 ];
+
+/**
+ * The Pacific war (1.10). Japan's southern attack of December 1941 to May 1942, and the road back:
+ * the American island hopping across the Central Pacific and up from the Solomons, and the
+ * Australians in New Guinea and Borneo. Each waits for a war with the island's holder and for its
+ * navy to hold the sea off the beach, so a stronger or weaker navy changes the dates.
+ */
+function pacificOperations(): Operation[] {
+  const atWarWith = (w: World, by: string, targets: number[]): string | null =>
+    targets.some((p) => atWar(w, by, w.controller[p])) ? null : `${by} is not at war with whoever holds ${PROVINCES[targets[0]].name}`;
+  const op = (id: string, by: string, date: string, until: string, places: string[], size: number, follow: number, history: string, area?: string[]): Operation => {
+    const targets = places.map(P);
+    return { id, by, kind: 'landing', date, until, targets, area: named(...(area ?? places)), size, follow, wave: true, needs: (w) => atWarWith(w, by, targets), history };
+  };
+  const JP = 'Japan';
+  const US = 'United States';
+  return [
+    op('op-malaya', JP, '1941-12-08', '1942-06-30', ['Malaya'], 4, 6, 'Japanese troops landed at Kota Bharu in Malaya and in southern Siam on 8 December 1941, an hour before the attack on Pearl Harbor. They raced down the peninsula, and Singapore surrendered on 15 February 1942 with 80,000 British, Indian and Australian troops.', ['Malaya', 'Southern Siam']),
+    op('op-luzon-jp', JP, '1941-12-10', '1942-06-30', ['Luzon'], 4, 5, 'Japan bombed the American airfields in the Philippines on 8 December and landed on Luzon from the 10th. The Americans and Filipinos held out on Bataan until April 1942 and on Corregidor until May.'),
+    op('op-guam', JP, '1941-12-10', '1942-06-30', ['Guam'], 1, 1, 'Guam, an American island in the middle of the Japanese Marianas, fell on 10 December 1941.'),
+    op('op-wake', JP, '1941-12-11', '1942-06-30', ['Wake Island'], 1, 1, 'The marines on Wake Island beat off the first Japanese landing on 11 December 1941, but the island fell on the 23rd.'),
+    op('op-gilberts-jp', JP, '1941-12-10', '1942-06-30', ['Gilbert Islands'], 1, 1, 'Japan occupied Makin and Tarawa in the British Gilbert Islands in December 1941.'),
+    op('op-borneo-jp', JP, '1941-12-16', '1942-06-30', ['British Borneo', 'Eastern Borneo', 'Western Borneo'], 2, 3, 'Japan landed in British Borneo on 16 December 1941 for its oil fields, then took Dutch Borneo, Tarakan and Balikpapan, in January 1942.'),
+    op('op-celebes', JP, '1942-01-11', '1942-06-30', ['Celebes', 'Moluccas'], 1, 2, 'Japanese marines and paratroopers took the Celebes and Ambon in January 1942.'),
+    op('op-rabaul', JP, '1942-01-23', '1942-08-31', ['New Britain'], 2, 2, 'Japan took Rabaul, on New Britain, from its small Australian garrison on 23 January 1942 and made it the great base of the South Pacific.'),
+    op('op-sumatra', JP, '1942-02-14', '1942-08-31', ['Southern Sumatra', 'Northern Sumatra'], 2, 3, 'Japanese paratroopers dropped on the oil refineries at Palembang on 14 February 1942, a day before Singapore fell.'),
+    op('op-java', JP, '1942-02-28', '1942-08-31', ['Western Java', 'Eastern Java'], 4, 4, 'After the Allied fleet was beaten in the Battle of the Java Sea on 27 February 1942, Japan landed on Java. The Dutch East Indies surrendered on 8 March.'),
+    op('op-timor', JP, '1942-02-19', '1942-08-31', ['Lesser Sunda Islands'], 1, 1, 'Japan landed on Timor on 19 February 1942, the day its carriers bombed Darwin.'),
+    op('op-new-guinea-jp', JP, '1942-03-08', '1942-12-31', ['New Guinea', 'Dutch New Guinea'], 2, 3, 'Japan landed at Lae and Salamaua on New Guinea in March 1942.'),
+    op('op-solomons-jp', JP, '1942-05-03', '1942-12-31', ['Solomon Islands'], 1, 2, 'Japan took Tulagi in the Solomon Islands on 3 May 1942 and began an airfield on Guadalcanal.'),
+    op('op-port-moresby', JP, '1942-05-07', '1942-12-31', ['Papua'], 2, 3, 'The landing at Port Moresby was turned back after the Battle of the Coral Sea in May 1942, the first battle fought between carriers. Japan then marched over the Kokoda Track from the north coast, and was stopped within sight of the town.'),
+    op('op-midway', JP, '1942-06-04', '1942-08-31', ['Midway'], 2, 2, 'Japan meant to take Midway and draw out the American carriers. On 4 June 1942 American dive bombers sank all four of its carriers there, and Japan never attacked in the Pacific again.'),
+    // The road back.
+    op('op-guadalcanal', US, '1942-08-07', '1945-09-02', ['Solomon Islands'], 2, 3, 'On 7 August 1942 American marines landed on Guadalcanal and took the unfinished airfield. Six months of fighting on land, at sea and in the air followed before Japan gave the island up in February 1943.'),
+    op('op-new-britain', US, '1943-12-15', '1945-09-02', ['New Britain'], 2, 2, 'American troops landed on New Britain in December 1943. Rabaul itself, with 100,000 Japanese troops, was bypassed and left to wither.'),
+    op('op-gilberts', US, '1943-11-20', '1945-09-02', ['Gilbert Islands'], 2, 2, 'Tarawa, 20 November 1943: about a thousand marines died in three days taking an island two miles long. The lessons learned there were used in every landing after it.'),
+    op('op-marshalls', US, '1944-01-31', '1945-09-02', ['Marshall Islands'], 2, 2, 'Kwajalein and Eniwetok in the Marshall Islands fell in February 1944, much more cheaply than Tarawa.'),
+    op('op-saipan', US, '1944-06-15', '1945-09-02', ['Mariana Islands', 'Guam'], 4, 4, 'Saipan, Tinian and Guam were taken in June to August 1944, and the Japanese carrier air force was destroyed in the Battle of the Philippine Sea. From the Marianas the B-29 bombers could reach Tokyo.'),
+    op('op-peleliu', US, '1944-09-15', '1945-09-02', ['Palau', 'Caroline Islands'], 2, 2, 'The marines landed on Peleliu in the Palau Islands on 15 September 1944, expecting a few days of fighting; it took two months.'),
+    op('op-leyte', US, '1944-10-20', '1945-09-02', ['Visayas', 'Mindanao'], 4, 5, 'General MacArthur returned to the Philippines at Leyte on 20 October 1944. The Battle of Leyte Gulf that followed, the largest naval battle in history, finished the Japanese navy as a fighting force.'),
+    op('op-luzon', US, '1945-01-09', '1945-09-02', ['Luzon'], 6, 6, 'The Americans landed in Lingayen Gulf on Luzon on 9 January 1945. Manila was taken after a month of fighting that destroyed the city, and Japanese troops fought on in the mountains until the war ended.'),
+    op('op-iwo-jima', US, '1945-02-19', '1945-09-02', ['Bonin Islands'], 3, 2, 'Iwo Jima, 19 February to 26 March 1945: three marine divisions took the island to give the B-29s a place to land on the way back from Japan. Nearly all of its 21,000 defenders died.'),
+    op('op-okinawa', US, '1945-04-01', '1945-09-02', ['Okinawa'], 6, 4, 'Okinawa, April to June 1945, the bloodiest battle of the Pacific war: about 12,000 Americans, 100,000 Japanese soldiers and perhaps 100,000 of the island\'s people died. Kamikaze aircraft sank or damaged hundreds of ships.'),
+    // Australia: help on Papua, then the landings of 1943 to 1945.
+    { id: 'op-papua', by: 'Australia', kind: 'help', date: '1942-07-01', until: '1945-09-02', targets: [P('Papua')], area: named('Papua', 'New Guinea'), size: 0, follow: 3, wave: true,
+      needs: (w) => first(!atWar(w, 'Australia', JP) && 'it is not at war with Japan', w.controller[P('Papua')] !== 'Australia' && 'Papua has fallen'),
+      history: 'Australian militia and then the veterans of the Middle East stopped the Japanese on the Kokoda Track in September 1942 and threw them back to the north coast of Papua, at Buna and Gona, by January 1943.' },
+    op('op-lae', 'Australia', '1943-09-04', '1945-09-02', ['New Guinea'], 3, 3, 'The Australian 9th Division landed near Lae on 4 September 1943, while American paratroopers dropped inland; Lae fell within two weeks.', ['New Guinea', 'Dutch New Guinea']),
+    op('op-borneo-au', 'Australia', '1945-05-01', '1945-09-02', ['Eastern Borneo', 'British Borneo'], 3, 2, 'The Australian I Corps landed at Tarakan, Brunei and Balikpapan in Borneo from May to July 1945, the last great landings of the war.'),
+    // Britain: Rangoon from the sea (Operation Dracula), as the Fourteenth Army came down from the north.
+    op('op-dracula', 'United Kingdom', '1945-05-01', '1945-09-02', ['Lower Burma'], 3, 3, 'Fourteenth Army beat the Japanese in Burma at Imphal and Kohima in 1944 and at Meiktila in March 1945. On 2 May 1945 a landing from the sea found Rangoon already abandoned.'),
+  ];
+}
 
 /** Friendly ground for this country: its own, or an ally's. */
 function friendlyTo(w: World, country: string, p: number): boolean {
@@ -204,7 +265,8 @@ export function activeOperations(w: World, country: string): Operation[] {
 /** Operations whose troops are ashore and still fighting: the landing has been made and the front there is alive. */
 export function landedOperations(w: World, country: string): Operation[] {
   if (w.mode !== 'story' || country === w.player) return [];
-  return OPERATIONS.filter((o) => o.by === country && o.kind === 'landing' && w.day >= dayOf(w.startDate, o.date) && o.area.some((p) => friendlyTo(w, country, p) && PROVINCES[p].owner !== country));
+  // A Pacific landing (`wave`) counts as made once one of its own beaches is held: its area may include an ally's land (southern Siam for Malaya).
+  return OPERATIONS.filter((o) => o.by === country && o.kind === 'landing' && w.day >= dayOf(w.startDate, o.date) && (o.wave ? o.targets : o.area).some((p) => friendlyTo(w, country, p) && PROVINCES[p].owner !== country));
 }
 
 /** Expeditions that have been called home. */
@@ -255,13 +317,32 @@ export const JAPAN_REACH: [string, string[]][] = [
   ['1939-02-10', ['Hainan']],
   ['1944-04-17', ['Honan', 'Hunan', 'Southern Hunan', 'Eastern Kwangsi', 'Kwangsi']],
 ];
-const REACH_SIDE = ['Japan', 'Manchukuo'];
+const REACH_SIDE = ['Japan', 'Manchukuo', 'Siam'];
+/**
+ * And in the south (1.10): against Britain, America, the Dutch and the Dominions, Japan's armies
+ * went for Malaya, Burma, the Philippines and the East Indies, and in March 1944 into India at
+ * Imphal and Kohima. They never invaded India in earnest, nor Australia.
+ */
+export const SOUTH_REACH: [string, string[]][] = [
+  ['1941-12-01', ['Hong Kong', 'Malaya', 'Lower Burma', 'British Borneo', 'Western Borneo', 'Eastern Borneo', 'Northern Sumatra', 'Southern Sumatra', 'Western Java', 'Eastern Java', 'Lesser Sunda Islands', 'Celebes', 'Moluccas', 'Luzon', 'Visayas', 'Mindanao', 'Guam', 'Wake Island', 'Gilbert Islands', 'New Britain', 'New Guinea', 'Dutch New Guinea', 'Solomon Islands', 'Papua']],
+  ['1942-03-08', ['Upper Burma']],
+  ['1944-03-08', ['Assam']],
+];
+const SOUTH_SIDE = ['Japan', 'Siam'];
+const SOUTH_FOE = ['United Kingdom', 'United States', 'Netherlands', 'Australia', 'New Zealand'];
+const SOUTH_IDS: [string, number[]][] = SOUTH_REACH.map(([date, names]) => [date, named(...names)]);
 const REACH_FOES = ['China', 'Chinese Communists'];
 const REACH_IDS: [string, number[]][] = JAPAN_REACH.map(([date, names]) => [date, named(...names)]);
 
 /** The provinces this country's armies may attack in a war on `foe` today, or null when nothing limits them. */
 export function reachOf(w: World, country: string, foe: string): Set<number> | null {
-  if (w.mode !== 'story' || country === w.player || w.story.lesson || !REACH_SIDE.includes(country) || !REACH_FOES.includes(foe)) return null;
+  if (w.mode !== 'story' || country === w.player || w.story.lesson || !REACH_SIDE.includes(country)) return null;
+  if (SOUTH_SIDE.includes(country) && SOUTH_FOE.includes(foe) && w.story.pacific) {
+    const out = new Set<number>();
+    for (const [date, ids] of SOUTH_IDS) if (w.day >= dayOf(w.startDate, date)) for (const p of ids) out.add(p);
+    return out;
+  }
+  if (!REACH_FOES.includes(foe)) return null;
   const out = new Set<number>();
   for (const [date, ids] of REACH_IDS) if (w.day >= dayOf(w.startDate, date)) for (const p of ids) out.add(p);
   return out;

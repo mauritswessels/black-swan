@@ -35,7 +35,7 @@ import { visibleProvinces } from './intel';
 import { findRoute, PROVINCES, routeDays } from './map';
 import { combatEdges, modsOf } from './mods';
 import { arrived, LANDING_BASE, logForce, SHELL_MAX, SHELL_POWER, shipPlan, type ForceDraft } from './navy';
-import { COAST, isCoastal, SHIP_KINDS, ZONE_INDEX, zonePath, ZONES, sailDays, type SeaPicture } from './sea';
+import { COAST, isCoastal, SHIP_KINDS, SHIP_POWER, surfaceShips, ZONE_INDEX, zonePath, ZONES, sailDays, type SeaPicture } from './sea';
 import { groundOn } from './seasons';
 import type { Fleet, Order, Strike, Unit, Wing, World } from './types';
 import { atWar, canEnter, enemiesOf } from './war';
@@ -464,7 +464,7 @@ export function attackMenu(w: World, country: string, province: number, ctx: Men
   let shellFleets: { f: Fleet; zone: number; days: number }[] = [];
   {
     const coastal = isCoastal(province);
-    const warships = w.fleets.filter((f) => f.owner === country && f.ships.capital + f.ships.escort >= 0.5);
+    const warships = w.fleets.filter((f) => f.owner === country && surfaceShips(f) >= 0.5);
     // For each fleet: the zone off the province it can reach soonest.
     const reach = warships
       .map((f) => {
@@ -491,7 +491,7 @@ export function attackMenu(w: World, country: string, province: number, ctx: Men
     else {
       shellFleets = reach;
       const m = modsOf(w.economies[country]);
-      const guns = Math.min(SHELL_MAX, reach.reduce((a, x) => a + SHIP_KINDS.reduce((b, k) => b + x.f.ships[k] * SHELL_POWER[k], 0), 0) * (1 + m.navalPower));
+      const guns = Math.min(SHELL_MAX, reach.reduce((a, x) => a + SHIP_KINDS.reduce((b, k) => b + (x.f.ships[k] ?? 0) * SHELL_POWER[k], 0), 0) * (1 + m.navalPower));
       options.push({
         kind: 'shell',
         label: 'Shell the coast',
@@ -511,7 +511,7 @@ export function attackMenu(w: World, country: string, province: number, ctx: Men
         else if (atWar(w, country, name)) theirs += x;
       }
       const m = modsOf(w.economies[country]);
-      const add = reach.filter((x) => x.zone === z && !(x.f.zone === ZONES[z].id && x.f.mission === 'patrol')).reduce((a, x) => a + SHIP_KINDS.reduce((b, k) => b + x.f.ships[k] * ({ capital: 10, escort: 3, submarine: 1 } as const)[k], 0) * (1 + m.navalPower), 0);
+      const add = reach.filter((x) => x.zone === z && !(x.f.zone === ZONES[z].id && x.f.mission === 'patrol')).reduce((a, x) => a + SHIP_KINDS.reduce((b, k) => b + (x.f.ships[k] ?? 0) * SHIP_POWER[k], 0) * (1 + m.navalPower), 0);
       const after = mine + add;
       const word = after >= 2 * theirs ? 'yours' : theirs >= 2 * after ? "the enemy's" : 'contested';
       options.push({ kind: 'guard', label: 'Guard the sea', who: fleetWho(reach), preview: [`The ${ZONES[z].name} is ${status(z)} now; with them on patrol it would be ${word}`, 'Control of the sea lets you land there, and keeps the enemy from landing'], tone: word === 'yours' ? 'good' : word === "the enemy's" ? 'bad' : 'even', orders: reach.map((x) => ({ type: 'fleet', fleet: x.f.id, zone: ZONES[x.zone].id === x.f.zone ? undefined : ZONES[x.zone].id, mission: 'patrol' })) });
@@ -541,7 +541,7 @@ export function attackMenu(w: World, country: string, province: number, ctx: Men
         preview.push(`The fleets clear the sea${ships.length ? ` (in place in ${days(Math.max(0, ...ships.map((x) => x.days)))})` : ''}, the bombers soften up the coast, and the divisions land when the sea is yours: no sooner than ${days(prep)}`);
       } else preview.push(wait > 0 ? `The ${how === 'drop' ? 'drop' : 'attack'} goes in when the ${ships.length ? 'fleets are in place and the ' : ''}wings are ready: in about ${days(wait)}` : `Everything is in place: the ${how === 'drop' ? 'drop' : 'attack'} goes in tomorrow`);
       if (how !== 'drop' && seen && seenDefenders.length) {
-        const shellGuns = ships.length ? Math.min(SHELL_MAX, ships.reduce((a, x) => a + SHIP_KINDS.reduce((b, k) => b + x.f.ships[k] * SHELL_POWER[k], 0), 0)) : 0;
+        const shellGuns = ships.length ? Math.min(SHELL_MAX, ships.reduce((a, x) => a + SHIP_KINDS.reduce((b, k) => b + (x.f.ships[k] ?? 0) * SHELL_POWER[k], 0), 0)) : 0;
         const attackers = how === 'land' ? units.filter((u) => p.neighbours.includes(u.at)).map((u) => ({ ...u, path: [province] })) : units.map((u) => ({ ...u, path: [province], landing: true }));
         const after = airPicture({ ...w, wings: w.wings.map((x) => (wingsUsed.includes(x) ? { ...x, mission: x.type === 'bomber' ? 'ground' : 'superiority', target: province, ready: Math.min(x.ready, w.day) } : x)) }, friends);
         const o = attackers.length ? outlook(attackers, seenDefenders, province, edges, after.battle([country], defenderSides, province), ground, line, firePlus(cas + shellGuns)) : null;

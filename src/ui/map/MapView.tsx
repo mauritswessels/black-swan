@@ -27,6 +27,7 @@ import { pocketsOf, pocketWords } from '../../sim/pockets';
 import { GROUND_WORDS, groundOn } from '../../sim/seasons';
 import { sound } from '../audio/sound';
 import { armiesOf, armyCentre, describeOrder, orderFor, pincersOf } from '../../sim/armies';
+import { seat } from '../seat';
 
 /** One colour for each army, by its number key. */
 export const ARMY_COLOURS = ['#ffc46b', '#5ee6b0', '#ff7fa8', '#7fd0ff', '#c9a0ff', '#ff9f5a', '#e6e66b', '#9cf27f', '#f0f0f0'];
@@ -51,7 +52,7 @@ const SMALL = new Set(COUNTRIES.filter((c) => PROVINCES.filter((p) => p.owner ==
 
 /** How to fill each province in the current map mode. */
 function fills(w: World, mode: MapMode): string[] {
-  const me = w.player;
+  const me = seat(w);
   if (mode === 'terrain') return PROVINCES.map((p) => TERRAIN_COLOUR[p.terrain]);
   if (mode === 'diplomacy') {
     const dip = w.diplomacy;
@@ -184,7 +185,7 @@ export function MapView() {
   const focus = useGame((s) => s.focus);
   // The province a lesson step is about, ringed in gold.
   const lessonProvince = useGame((s) => (s.lesson && !s.lesson.finished ? lessonById(s.lesson.id)?.steps[s.lesson.step]?.province : undefined));
-  const me = world.player;
+  const me = seat(world);
 
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 1200, h: 800 });
@@ -981,7 +982,7 @@ function HoverLine({ province, zone, pulling }: { province: number | null; zone:
   const bySea = useGame((s) => s.bySea);
   if (province === null && zone !== null) {
     const i = ZONE_INDEX[zone];
-    const status = world.player ? picturesOf(world).sea.status(world.player, i) : 'open';
+    const status = seat(world) ? picturesOf(world).sea.status(seat(world)!, i) : 'open';
     const words: Record<SeaStatus, string> = { own: 'you control it', enemy: 'the enemy controls it', contested: 'contested', open: 'open sea' };
     const fleets = world.fleets.filter((f) => f.zone === zone);
     return (
@@ -993,7 +994,7 @@ function HoverLine({ province, zone, pulling }: { province: number | null; zone:
   }
   if (province === null) return null;
   const p = PROVINCES[province];
-  const me = world.player;
+  const me = seat(world);
   const holder = world.controller[province];
   const mine = selection?.kind === 'units' && selection.ids.length > 0;
   let hint = '';

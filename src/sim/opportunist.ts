@@ -23,6 +23,7 @@ import { Rng, seedFrom } from './rng';
 import { FREE_FOR_ALL_DAYS } from './story';
 import type { Government, Order, World } from './types';
 import { warKey } from './war';
+import { isHuman } from './players';
 
 /** Chance each month that a government at peace looks for a war. */
 export const APPETITE: Record<Government, number> = { fascist: 0.25, communist: 0.2, authoritarian: 0.1, democracy: 0.02 };
@@ -46,7 +47,7 @@ export function opportunistOrders(w: World): Order[] {
   const dip = w.diplomacy;
   for (const c of COUNTRIES) {
     const me = c.name;
-    if (me === w.player || !alive(w, me) || !(s.get(me) ?? 0)) continue;
+    if (isHuman(w, me) || !alive(w, me) || !(s.get(me) ?? 0)) continue;
     const rng = new Rng(seedFrom(`${w.seed}:opportunist:${w.day}:${me}`));
     const roll = rng.next();
     const next = neighbours(w, me).filter((x) => alive(w, x));

@@ -11,7 +11,7 @@ import type { Order, World } from '../src/sim/types';
 
 /** A few weeks of a game with orders on set days, as a player might give them. */
 function play(days: number, from?: World, resumeAt?: number): { hashes: string[]; world: World } {
-  let w = from ?? newGame({ mode: 'story', start: '1936', player: 'France', seed: 'lockstep' });
+  let w = from ?? newGame({ mode: 'story', start: '1936', players: ['France'], seed: 'lockstep' });
   const hashes: string[] = [];
   const orders = (day: number): Order[] =>
     day === 3 ? [{ type: 'setTax', country: 'France', rate: 0.3 }] : day === 10 ? [{ type: 'move', unit: w.units.find((u) => u.owner === 'France')!.id, to: 24 }] : day === 20 ? [{ type: 'setLine', country: 'France', unit: 'artillery', factories: 2 }] : [];
@@ -39,7 +39,7 @@ describe('lockstep groundwork', () => {
   });
 
   it('the fingerprint notices the smallest change', () => {
-    const w = newGame({ mode: 'story', start: '1936', player: 'France', seed: 'lockstep' });
+    const w = newGame({ mode: 'story', start: '1936', players: ['France'], seed: 'lockstep' });
     const nudged = { ...w, economies: { ...w.economies, France: { ...w.economies.France, treasury: w.economies.France.treasury + 1e-9 } } };
     expect(worldHash(nudged)).not.toBe(worldHash(w));
     expect(hashText('a')).not.toBe(hashText('b'));

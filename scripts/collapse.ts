@@ -11,7 +11,7 @@ import { dateLabel } from '../src/sim/world';
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const [seed, start = '1936', from = '1944-01-01', end = '1945-08-01'] = args;
-let w = newGame({ mode: 'story', start: start as '1936' | '1939', player: null, seed });
+let w = newGame({ mode: 'story', start: start as '1936' | '1939', players: [], seed });
 const s0 = dayOf(w.startDate, from);
 const days = dayOf(w.startDate, end);
 const de = PROVINCES.filter((p) => p.owner === 'Germany');

@@ -10,7 +10,7 @@ import type { Order, World } from '../src/sim/types';
 import { atWar } from '../src/sim/war';
 import { applyOrders, FRONT_WASTAGE, newWorld, step, WOUNDED_RETURN } from '../src/sim/world';
 
-const start = (player = 'France') => newWorld('freeForAll', 'stage-j', '1936-01-01', player);
+const start = (player = 'France') => newWorld('freeForAll', 'stage-j', '1936-01-01', player ? [player] : []);
 const give = (w: World, ...orders: Order[]): World => applyOrders(w, orders);
 const withEconomy = (w: World, country: string, change: Partial<World['economies'][string]>): World => ({ ...w, economies: { ...w.economies, [country]: { ...w.economies[country], ...change } } });
 

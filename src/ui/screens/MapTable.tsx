@@ -12,6 +12,7 @@ import { Sidebar } from './Sidebar';
 import { Coach } from './Coach';
 import { useUpdates } from '../updates';
 import './maptable.css';
+import { seat } from '../seat';
 
 const GOVERNMENT = { democracy: 'Democracy', authoritarian: 'Authoritarian government', fascist: 'Fascist dictatorship', communist: 'Communist dictatorship' };
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
@@ -40,7 +41,7 @@ function TopBar() {
   const running = useGame((s) => s.running);
   const speed = useGame((s) => s.speed);
   const { setRunning, setSpeed, select, tick } = useGame.getState();
-  const me = w.player;
+  const me = seat(w);
   const mine = w.units.filter((u) => u.owner === me);
   const enemies = me ? enemiesOf(w, me) : [];
   const myBattles = w.battles.filter((b) => me && (b.attackers.includes(me) || b.defenders.includes(me))).length;
@@ -120,14 +121,20 @@ function Rail() {
   const story = useGame((s) => s.world?.mode === 'story');
   const inLesson = useGame((s) => !!s.lesson);
   // A gold dot on a panel that is waiting for a decision: an idle research team, or no plan under way.
-  const e = useGame((s) => (s.world?.player && !s.world.capitulated.includes(s.world.player) ? s.world.economies[s.world.player] : undefined));
+  const e = useGame((s) => {
+    const me = seat(s.world);
+    return me && s.world && !s.world.capitulated.includes(me) ? s.world.economies[me] : undefined;
+  });
   const alerts: Record<string, string> = {};
   if (e) {
     const idle = e.research.slots.filter((x) => !x).length;
     if (idle) alerts.Research = idle === 1 ? 'a research team is idle' : `${idle} research teams are idle`;
     if (!e.plan.active) alerts.Plan = 'no plan is under way';
   }
-  const waiting = useGame((s) => (s.world?.player ? s.world.diplomacy.decisions.filter((d) => d.country === s.world!.player).length : 0));
+  const waiting = useGame((s) => {
+    const me = seat(s.world);
+    return me && s.world ? s.world.diplomacy.decisions.filter((d) => d.country === me).length : 0;
+  });
   if (waiting) alerts.Diplomacy = waiting === 1 ? 'a decision is waiting for you' : `${waiting} decisions are waiting for you`;
   return (
     <nav className="mt-rail" aria-label="Panels">
@@ -257,8 +264,8 @@ function Defeat() {
   if (!open) return null;
   return (
     <div className="mt-defeat" role="alertdialog" aria-label="Your country has surrendered">
-      <h2>{w.player} has surrendered</h2>
-      <p>{w.diplomacy.conquered[w.player ?? ''] ? `Your country is now in the hands of ${w.diplomacy.conquered[w.player ?? '']}.` : 'Your enemies hold your country.'} Read the battle reports and the diplomatic news to see where it went wrong, then try again.</p>
+      <h2>{seat(w)} has surrendered</h2>
+      <p>{w.diplomacy.conquered[seat(w) ?? ''] ? `Your country is now in the hands of ${w.diplomacy.conquered[seat(w) ?? '']}.` : 'Your enemies hold your country.'} Read the battle reports and the diplomatic news to see where it went wrong, then try again.</p>
       <div className="sb-actions">
         <button className="btn primary" onClick={() => go('title')} autoFocus>
           Main menu

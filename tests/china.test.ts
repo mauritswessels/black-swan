@@ -46,7 +46,7 @@ describe('East Asia in Story mode (1.8)', () => {
     expect(r.has(id('Hupeh'))).toBe(false);
     expect(r.has(id('Chungking'))).toBe(false);
     expect(reachOf({ ...w, day: day(w, '1938-11-01') }, 'Japan', 'China')!.has(id('Hupeh'))).toBe(true);
-    expect(reachOf({ ...in1937, player: 'Japan' }, 'Japan', 'China')).toBeNull();
+    expect(reachOf({ ...in1937, players: ['Japan'] }, 'Japan', 'China')).toBeNull();
     expect(reachOf(newWorld('freeForAll', 'reach'), 'Japan', 'China')).toBeNull();
   });
 

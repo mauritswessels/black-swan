@@ -6,8 +6,8 @@ import { PROVINCES, provinceByName } from '../src/sim/map';
 import type { Order, World } from '../src/sim/types';
 import { applyOrders, newWorld, step } from '../src/sim/world';
 
-const france = (seed = 'stage-c') => newWorld('freeForAll', seed, '1936-01-01', 'France');
-const war = (w: World, on: string): World => applyOrders(w, [{ type: 'declareWar', by: w.player!, on }]);
+const france = (seed = 'stage-c') => newWorld('freeForAll', seed, '1936-01-01', ['France']);
+const war = (w: World, on: string): World => applyOrders(w, [{ type: 'declareWar', by: w.players[0], on }]);
 
 describe('orders given while paused', () => {
   it('show up at once and give the same game as orders given with the day', () => {

@@ -21,6 +21,7 @@ import { partsOf, PROVINCES } from './map';
 import type { World } from './types';
 import { ITALY_FALL, SHOCK } from './story';
 import { atWar } from './war';
+import { isHuman } from './players';
 
 export interface Operation {
   id: string;
@@ -258,20 +259,20 @@ const dayOf = (startDate: string, date: string): number => Math.round((Date.pars
 
 /** The operations this country is carrying out today: their date has come, their last day has not passed, and nothing stands in the way. */
 export function activeOperations(w: World, country: string): Operation[] {
-  if (w.mode !== 'story' || country === w.player || w.story.lesson) return [];
+  if (w.mode !== 'story' || isHuman(w, country) || w.story.lesson) return [];
   return OPERATIONS.filter((o) => o.by === country && w.day >= dayOf(w.startDate, o.date) && w.day <= dayOf(w.startDate, o.until) && !o.needs(w) && !o.ends?.(w));
 }
 
 /** Operations whose troops are ashore and still fighting: the landing has been made and the front there is alive. */
 export function landedOperations(w: World, country: string): Operation[] {
-  if (w.mode !== 'story' || country === w.player) return [];
+  if (w.mode !== 'story' || isHuman(w, country)) return [];
   // A Pacific landing (`wave`) counts as made once one of its own beaches is held: its area may include an ally's land (southern Siam for Malaya).
   return OPERATIONS.filter((o) => o.by === country && o.kind === 'landing' && w.day >= dayOf(w.startDate, o.date) && (o.wave ? o.targets : o.area).some((p) => friendlyTo(w, country, p) && PROVINCES[p].owner !== country));
 }
 
 /** Expeditions that have been called home. */
 export function endedOperations(w: World, country: string): Operation[] {
-  if (w.mode !== 'story' || country === w.player) return [];
+  if (w.mode !== 'story' || isHuman(w, country)) return [];
   return OPERATIONS.filter((o) => o.by === country && o.ends && w.day >= dayOf(w.startDate, o.date) && o.ends(w));
 }
 
@@ -282,7 +283,7 @@ export function endedOperations(w: World, country: string): Operation[] {
  */
 export function laterLandings(w: World, country: string): Set<number> {
   const out = new Set<number>();
-  if (w.mode !== 'story' || country === w.player || w.story.lesson) return out;
+  if (w.mode !== 'story' || isHuman(w, country) || w.story.lesson) return out;
   for (const o of OPERATIONS) if (o.by === country && o.kind === 'landing' && w.day < dayOf(w.startDate, o.date)) for (const p of [...o.targets, ...o.area]) out.add(p);
   // Nor on Germany's own coast, or in Denmark next door, before Normandy: the real Allies never tried
   // it, and a lucky landing that walked into an empty Berlin in 1941 (or from Jutland in 1943) ended the war in weeks.
@@ -295,8 +296,8 @@ export function laterLandings(w: World, country: string): Set<number> {
  * America and the Dominions (1.9) send divisions overseas only for their operations: no landings
  * of the commander's own. Story mode, AI only.
  */
-export function onlyOperations(w: Pick<World, 'mode' | 'player' | 'story'>, country: string): boolean {
-  return w.mode === 'story' && country !== w.player && !w.story.lesson && ATLANTIC.includes(country);
+export function onlyOperations(w: Pick<World, 'mode' | 'players' | 'story'>, country: string): boolean {
+  return w.mode === 'story' && !isHuman(w, country) && !w.story.lesson && ATLANTIC.includes(country);
 }
 
 /**
@@ -336,7 +337,7 @@ const REACH_IDS: [string, number[]][] = JAPAN_REACH.map(([date, names]) => [date
 
 /** The provinces this country's armies may attack in a war on `foe` today, or null when nothing limits them. */
 export function reachOf(w: World, country: string, foe: string): Set<number> | null {
-  if (w.mode !== 'story' || country === w.player || w.story.lesson || !REACH_SIDE.includes(country)) return null;
+  if (w.mode !== 'story' || isHuman(w, country) || w.story.lesson || !REACH_SIDE.includes(country)) return null;
   if (SOUTH_SIDE.includes(country) && SOUTH_FOE.includes(foe) && w.story.pacific) {
     const out = new Set<number>();
     for (const [date, ids] of SOUTH_IDS) if (w.day >= dayOf(w.startDate, date)) for (const p of ids) out.add(p);
@@ -367,7 +368,7 @@ const WALL_IDS = WEST_WALL.coast.map(P);
 export const wallShare = (w: World): number => (w.day >= dayOf(w.startDate, WEST_WALL.reinforced.from) ? WEST_WALL.reinforced.share : WEST_WALL.share);
 /** The coastal provinces an AI country guards against a landing today (WEST_WALL), or none. */
 export function westWall(w: World, country: string): number[] {
-  if (w.mode !== 'story' || country !== WEST_WALL.by || country === w.player || w.story.lesson || w.day < dayOf(w.startDate, WEST_WALL.from)) return [];
+  if (w.mode !== 'story' || country !== WEST_WALL.by || isHuman(w, country) || w.story.lesson || w.day < dayOf(w.startDate, WEST_WALL.from)) return [];
   if (!['United Kingdom', 'United States'].some((x) => atWar(w, country, x))) return [];
   return WALL_IDS.filter((p) => w.controller[p] === country);
 }
@@ -382,7 +383,7 @@ export function westWall(w: World, country: string): number[] {
  */
 const ITALY_MAINLAND = named('Calabria', 'Campania', 'Apulia', 'Lazio', 'Umbria', 'Emilia', 'Lombardy', 'Piedmont', 'Veneto');
 export function italyGuard(w: World, country: string): number[] {
-  if (w.mode !== 'story' || country !== 'Germany' || country === w.player || w.story.lesson || !w.story.fired.includes('italy-fall')) return [];
+  if (w.mode !== 'story' || country !== 'Germany' || isHuman(w, country) || w.story.lesson || !w.story.fired.includes('italy-fall')) return [];
   if (!['United Kingdom', 'United States'].some((x) => atWar(w, country, x))) return [];
   return ITALY_MAINLAND.filter((p) => w.controller[p] === country || (w.controller[p] === 'Italy' && !atWar(w, country, 'Italy')));
 }
@@ -398,7 +399,7 @@ export function italyGuard(w: World, country: string): number[] {
  */
 export const BERLIN_GUARD = { by: 'Germany', divisions: 10 };
 export function capitalGuard(w: World, country: string): number[] {
-  if (w.mode !== 'story' || country !== BERLIN_GUARD.by || country === w.player || w.story.lesson) return [];
+  if (w.mode !== 'story' || country !== BERLIN_GUARD.by || isHuman(w, country) || w.story.lesson) return [];
   if (w.economies[country]?.government !== 'fascist' || !['United Kingdom', 'United States'].some((x) => atWar(w, country, x))) return [];
   const capital = PROVINCES.find((p) => p.capital && p.owner === country);
   if (!capital || w.controller[capital.id] !== country) return [];
@@ -436,7 +437,7 @@ export const WATCH: { by: string; foe: string; divisions: number }[] = [
 /** The borders this country watches today, with the most divisions it puts on each. */
 export function watchOf(w: World, country: string): Map<string, number> {
   const out = new Map<string, number>();
-  if (w.mode !== 'story' || country === w.player || w.story.lesson) return out;
+  if (w.mode !== 'story' || isHuman(w, country) || w.story.lesson) return out;
   for (const x of WATCH) if (x.by === country) out.set(x.foe, x.divisions);
   return out;
 }

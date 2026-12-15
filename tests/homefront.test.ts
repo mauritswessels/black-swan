@@ -13,7 +13,7 @@ import type { Economy, Order, Unit, World } from '../src/sim/types';
 import { applyOrders, newWorld, step } from '../src/sim/world';
 
 // A quiet world: no pacts and no historical agenda, so these tests see only the home front.
-const as = (country: string, seed = 'stage-e') => quiet(newWorld('freeForAll', seed, '1936-01-01', country));
+const as = (country: string, seed = 'stage-e') => quiet(newWorld('freeForAll', seed, '1936-01-01', country ? [country] : []));
 const give = (w: World, ...orders: Order[]): World => applyOrders(w, orders);
 const days = (w: World, n: number): World => {
   for (let d = 0; d < n; d++) w = step(w);

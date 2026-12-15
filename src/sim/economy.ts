@@ -948,7 +948,7 @@ export interface EconomyDraft {
   factories: World['factories'];
   story?: { farEast?: number };
   mode?: World['mode'];
-  player?: string | null;
+  players?: string[];
 }
 
 /**
@@ -1107,7 +1107,7 @@ function closeMonth(d: EconomyDraft, name: string, e: Economy, v: EconomyView): 
   // Three months of crisis and the government falls. Its successor starts with some goodwill,
   // but the national plan is abandoned and the will to fight takes a knock.
   e.crisisMonths = e.stability < CRISIS_STABILITY ? e.crisisMonths + 1 : 0;
-  const steady = d.mode === 'story' && name !== d.player && STEADY_GOVERNMENTS.includes(name);
+  const steady = d.mode === 'story' && !d.players?.includes(name) && STEADY_GOVERNMENTS.includes(name);
   if (e.crisisMonths >= CRISIS_MONTHS && !steady) {
     e.crisisMonths = 0;
     e.governmentsFallen++;

@@ -21,7 +21,7 @@ const days = (w: World, n: number, orders: Order[] = []): World => {
   for (let d = 0; d < n; d++) w = advance(w, d === 0 ? orders : []);
   return w;
 };
-const start = () => newWorld('freeForAll', 'armies', '1936-01-01', 'Germany');
+const start = () => newWorld('freeForAll', 'armies', '1936-01-01', ['Germany']);
 
 describe('forming armies', () => {
   it('a new army takes the lowest free number key and is named after it', () => {
@@ -271,7 +271,7 @@ describe('armies are saved and repeatable', () => {
 
   it('the same army orders give the same war, and a saved game carries on the same', () => {
     const run = (n: number, from?: World): World => {
-      let w = from ?? newGame({ mode: 'story', start: '1939', player: 'Germany', seed: 'armies-lockstep' });
+      let w = from ?? newGame({ mode: 'story', start: '1939', players: ['Germany'], seed: 'armies-lockstep' });
       if (!from) {
         const ids = germans(w);
         w = applyOrders(w, [{ type: 'formArmy', country: 'Germany', units: ids.slice(0, 30) }, { type: 'formArmy', country: 'Germany', units: ids.slice(30, 50) }]);

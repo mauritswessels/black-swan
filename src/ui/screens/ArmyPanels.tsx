@@ -8,6 +8,7 @@ import type { Army, Pace, Unit, World } from '../../sim/types';
 import { Term } from '../components/bits';
 import { useGame } from '../store';
 import { Frame, Link, Row } from './Sidebar';
+import { seat } from '../seat';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const pct = (x: number) => `${Math.round(x)}%`;
@@ -32,7 +33,7 @@ function types(units: Unit[]): string {
 }
 
 export function ArmyView({ w, id }: { w: World; id: number }) {
-  const me = w.player;
+  const me = seat(w);
   const a = me ? armiesOf(w, me).find((x) => x.id === id) : undefined;
   const aim = useGame((s) => s.aim);
   const notice = useGame((s) => s.notice);
@@ -212,7 +213,7 @@ export function ArmiesPanel({ w, me }: { w: World; me: string }) {
 
 /** The army buttons on the panel for a selection of divisions. */
 export function ArmyButtons({ w, units }: { w: World; units: Unit[] }) {
-  const me = w.player;
+  const me = seat(w);
   if (!me || !units.length || units.some((u) => u.owner !== me)) return null;
   const { formArmy, command, select } = useGame.getState();
   const ids = units.map((u) => u.id);

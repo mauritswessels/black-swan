@@ -398,8 +398,12 @@ export interface BattleReport {
 /** Everything that changes during a game. */
 export interface World {
   mode: Mode;
-  /** The country the player leads, or null when the AI leads every country. */
-  player: string | null;
+  /**
+   * The countries people lead (1.12, players.ts): empty when the AI leads every country, one in
+   * single-player, up to eight in a multiplayer Free-for-all. Saves from before 1.12 had one
+   * `player` instead (upgrade.ts).
+   */
+  players: string[];
   seed: number;
   /** State of the seeded random-number generator (see rng.ts). */
   rng: number;
@@ -641,7 +645,7 @@ export interface Ultimatum {
 /** A choice waiting for the player. If the deadline passes, `fallback` is taken. */
 export interface Decision {
   id: number;
-  /** The country that has to decide (the player's). */
+  /** The country that has to decide: a player's (several players each get their own). */
   country: string;
   kind: 'ultimatum' | 'backing' | 'honour' | 'proposal' | 'peace' | 'call' | 'event';
   /** The country it comes from, or is about. */
@@ -672,6 +676,8 @@ export interface DipEvent {
   text: string;
   /** The countries it involves, the one acting first. */
   countries: string[];
+  /** Only for this player's eyes: an answer to an offer the player made (1.12). Missing: news for everyone. */
+  to?: string;
 }
 
 /** Everything about relations between countries (see diplomacy.ts). */

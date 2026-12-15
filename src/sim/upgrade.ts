@@ -18,6 +18,8 @@
  * outposts of the countries already on the map (India, Siberia...) go to their 1936 owners.
  * Saves from before 1.10 have no aircraft carriers: every fleet gets none, and every country an
  * empty carrier line and store (the save version stays 15).
+ * Saves from version 15 and before (games up to 1.11) have one `player`, or null when the AI
+ * played alone. From version 16 (game 1.12) a game has a list of `players` (players.ts).
  */
 import { WORLD_COUNTRIES } from './countries';
 import { LINE_START } from './economy';
@@ -34,7 +36,18 @@ function finer<T>(old: T[], fill: (parent: T) => T): T[] {
   return out;
 }
 
-export function upgradeWorld(w: World): World {
+/** A world as saved by any version: before 1.12 it had `player` instead of `players`. */
+type SavedWorld = Omit<World, 'players'> & { players?: string[]; player?: string | null };
+
+/** One player becomes a list of players (version 16), in the same place among the world's fields. */
+function toPlayers(saved: SavedWorld): World {
+  if (Array.isArray(saved.players) && !('player' in saved)) return saved as World;
+  const { mode, player, players, ...rest } = saved;
+  return { mode, players: players ?? (player ? [player] : []), ...rest };
+}
+
+export function upgradeWorld(saved: World | SavedWorld): World {
+  let w = toPlayers(saved as SavedWorld);
   if (w.controller.length < EUROPE_SIZE) {
     const same = <T>(x: T) => x;
     const replay = w.replay ? { ...w.replay, base: finer(w.replay.base, same), now: finer(w.replay.now, same) } : w.replay;

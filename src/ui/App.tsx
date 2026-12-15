@@ -13,6 +13,7 @@ import { sound } from './audio/sound';
 import { useGame } from './store';
 import { cannotUpdate, checkForUpdates } from './updates';
 import './screens/screens.css';
+import { seat } from './seat';
 
 function useShortcuts() {
   useEffect(() => {
@@ -60,20 +61,20 @@ function useShortcuts() {
       const digit = /^Digit([1-9])$/.exec(e.code)?.[1] ?? /^Numpad([1-9])$/.exec(e.code)?.[1];
       if (digit && e.shiftKey) return Number(digit) <= 5 ? g.setSpeed(Number(digit)) : undefined;
       if (digit) return g.pickArmy(Number(digit));
-      if (k === 'a' && g.world?.player) return g.selection?.kind === 'units' ? g.formArmy() : g.select({ kind: 'armies' });
+      if (k === 'a' && seat(g.world)) return g.selection?.kind === 'units' ? g.formArmy() : g.select({ kind: 'armies' });
       if (k === '.' && !g.running) return g.tick();
       if (k === 'h') return g.halt();
       if (k === 'r') return g.select({ kind: 'reports' });
       if (k === 'c') return g.select({ kind: 'chronicle' });
       if (k === 'o') return g.setOverlay('report');
       if (k === 'v') return g.setOverlay('replay');
-      if (k === 'p' && g.world?.player) return g.select({ kind: 'production' });
-      if (k === 'e' && g.world?.player) return g.select({ kind: 'economy' });
-      if (k === 't' && g.world?.player) return g.select({ kind: 'research' });
-      if (k === 'n' && g.world?.player) return g.select({ kind: 'plans' });
-      if (k === 'w' && g.world?.player) return g.select({ kind: 'politics' });
-      if (k === 'd' && g.world?.player) return g.select({ kind: 'diplomacy' });
-      if (k === 'f' && g.world?.player) return g.select({ kind: 'forces' });
+      if (k === 'p' && seat(g.world)) return g.select({ kind: 'production' });
+      if (k === 'e' && seat(g.world)) return g.select({ kind: 'economy' });
+      if (k === 't' && seat(g.world)) return g.select({ kind: 'research' });
+      if (k === 'n' && seat(g.world)) return g.select({ kind: 'plans' });
+      if (k === 'w' && seat(g.world)) return g.select({ kind: 'politics' });
+      if (k === 'd' && seat(g.world)) return g.select({ kind: 'diplomacy' });
+      if (k === 'f' && seat(g.world)) return g.select({ kind: 'forces' });
       if (k === 'b' && g.selection?.kind === 'units') return g.setBySea(!g.bySea);
       if (k === 'g' && (g.selection?.kind === 'fleet' || g.selection?.kind === 'wings')) return g.setOrdering(!g.ordering);
       if (k === 'g' && g.selection?.kind === 'units') {

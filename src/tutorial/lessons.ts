@@ -114,7 +114,7 @@ export const P = {
 
 /** The real world of 1 January 1936 with France as the player, on a lesson's date, with nothing scripted. */
 function base(id: string, date: string): World {
-  const w = quiet(newWorld('story', `lesson-${id}`, date, ME));
+  const w = quiet(newWorld('story', `lesson-${id}`, date, [ME]));
   return { ...w, story: { ...w.story, lesson: id } };
 }
 

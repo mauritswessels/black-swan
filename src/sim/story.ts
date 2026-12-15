@@ -35,6 +35,7 @@ import { Rng, seedFrom } from './rng';
 import type { ArmyEffect, Decision, LineKind, StartId, StoryState } from './types';
 import { warKey } from './war';
 import { dateWords } from './dmath';
+import { isHuman, leadPlayer } from './players';
 
 export { dayOf } from './agenda';
 export { LEND_LEASE, LEND_LEASE_GOODS } from './america';
@@ -189,7 +190,7 @@ const aidLine = (d: DipDraft): string => {
 
 /** "In your game ..." for each card. Cards not listed here are atrocity cards and carry ATROCITY_LINE. */
 const COMPARE: Record<string, Compare> = {
-  rhineland: (d) => (did(d, 'rhineland') ? 'German troops marched in on the same day.' : d.player === 'Germany' ? 'The decision is on your desk.' : 'Germany has not moved.'),
+  rhineland: (d) => (did(d, 'rhineland') ? 'German troops marched in on the same day.' : isHuman(d, 'Germany') ? 'The decision is on your desk.' : 'Germany has not moved.'),
   matignon: (d) => `France's stability is ${Math.round(d.economies.France?.stability ?? 0)} and its prices are rising ${(d.economies.France?.inflation ?? 0).toFixed(1)}% a year.`,
   spain: spainLine,
   'four-year-plan': (d) => finance(d, 'Germany'),
@@ -200,7 +201,7 @@ const COMPARE: Record<string, Compare> = {
   munich: (d) => (did(d, 'munich') ? 'Czechoslovakia gave up its border districts too.' : d.capitulated.includes('Czechoslovakia') ? 'Czechoslovakia is already gone.' : `Czechoslovakia has kept its border districts${fighting(d, 'Germany', 'Czechoslovakia') ? ' and is at war with Germany' : ''}.`),
   'vienna-1': (d) => also(d.owner[P('Ruthenia')] === 'Hungary', 'Hungary was given Ruthenia too.', 'Ruthenia has not gone to Hungary.'),
   prague: (d) => (d.owner[capitalOf('Czechoslovakia')] === 'Germany' ? 'Prague is in German hands too.' : `${status(d, 'Czechoslovakia')}.`),
-  guarantee: (d) => also(hasPact(d.diplomacy, 'guarantee', 'United Kingdom', 'Poland') || allied(d.diplomacy, 'United Kingdom', 'Poland'), 'Britain has promised to defend Poland too.', d.player === 'United Kingdom' ? 'The decision is on your desk.' : 'Britain has made Poland no promise.'),
+  guarantee: (d) => also(hasPact(d.diplomacy, 'guarantee', 'United Kingdom', 'Poland') || allied(d.diplomacy, 'United Kingdom', 'Poland'), 'Britain has promised to defend Poland too.', isHuman(d, 'United Kingdom') ? 'The decision is on your desk.' : 'Britain has made Poland no promise.'),
   'spain-end': spainLine,
   albania: (d) => also(d.owner[P('Albania')] === 'Italy', 'Italy has taken Albania too.', `${status(d, 'Albania')}.`),
   steel: (d) => also(allied(d.diplomacy, 'Germany', 'Italy'), 'Germany and Italy are allies too.', 'Germany and Italy are not allies.'),
@@ -213,7 +214,7 @@ const COMPARE: Record<string, Compare> = {
   'soviet-poland': (d) => (fighting(d, 'Soviet Union', 'Poland') || d.owner[P('Volhynia')] === 'Soviet Union' ? 'The Red Army has entered eastern Poland too.' : 'The Soviet Union has not moved against Poland.'),
   'winter-war': (d) => also(fighting(d, 'Soviet Union', 'Finland'), 'The Soviet Union and Finland are at war too.', 'The Soviet Union and Finland are at peace.'),
   rationing: (d) => `${d.economies['United Kingdom']?.rationing ? 'Britain is rationing too.' : 'Britain has not brought in rationing.'} Its prices are rising ${(d.economies['United Kingdom']?.inflation ?? 0).toFixed(1)}% a year.`,
-  keynes: (d) => finance(d, d.player ?? 'United Kingdom'),
+  keynes: (d) => finance(d, leadPlayer(d) ?? 'United Kingdom'),
   norway: (d) => (fighting(d, 'Germany', 'Norway') ? 'Germany has attacked Norway too.' : d.capitulated.includes('Norway') ? 'Norway has already fallen.' : 'Norway is at peace.'),
   west: (d) => (['Belgium', 'Netherlands'].some((x) => fighting(d, 'Germany', x) || d.diplomacy.conquered[x] === 'Germany') ? 'Germany has attacked through the Low Countries too.' : fighting(d, 'Germany', 'France') ? 'Germany and France are at war, but the Low Countries are untouched.' : 'There is no war in the west.'),
   dunkirk: (d) => (fighting(d, 'Germany', 'France') ? `Germany holds ${pct(lostShare(d, 'France'))} of France's victory points.` : beaten(d, 'France') ? 'France has already been beaten.' : 'France and Germany are not at war.'),
@@ -588,7 +589,7 @@ const EVENTS: StoryEvent[] = [
     apply: (d, _me, option) => {
       if (option !== 0) return;
       axisDeclares(d, 'Germany');
-      if (d.player !== 'Italy' && alive(d, 'Italy') && governmentOf(d, 'Italy') === 'fascist' && allied(d.diplomacy, 'Germany', 'Italy')) axisDeclares(d, 'Italy');
+      if (!isHuman(d, 'Italy') && alive(d, 'Italy') && governmentOf(d, 'Italy') === 'fascist' && allied(d.diplomacy, 'Germany', 'Italy')) axisDeclares(d, 'Italy');
     },
   },
   {
@@ -649,9 +650,10 @@ function randomEvents(d: DipDraft, seed: number): void {
 /** The day's story. `monthEnd` is true on the last day of a month. `seed` is the world's seed. */
 export function runStory(d: DipDraft, monthEnd: boolean, seed: number): void {
   const s = d.story;
-  const me = d.player;
+  // Story mode is for one player (players.ts playersProblem): its story decisions, chapters and end follow the first.
+  const me = leadPlayer(d);
 
-  // The record every game keeps: when the great powers went to war, and the player's own wars.
+  // The record every game keeps: when the great powers went to war, and the (first) player's own wars.
   if (s.greatWar === null && d.wars.some((k) => k.split('|').every(isMajor))) s.greatWar = d.day;
   if (me && d.wars.some((k) => k.split('|').includes(me))) s.playerWar = { first: s.playerWar.first ?? d.day, last: d.day, days: s.playerWar.days + 1 };
   if (s.effects.some((x) => x.until < d.day)) s.effects = s.effects.filter((x) => x.until >= d.day);
@@ -668,7 +670,7 @@ export function runStory(d: DipDraft, monthEnd: boolean, seed: number): void {
   // Spain: the rising, and who has won by the day the real war ended.
   if (on('1936-07-17') && s.spain.state === 'peace' && alive(d, 'Spain') && !d.wars.some((k) => k.split('|').includes('Spain'))) {
     let balance = 0;
-    for (const [name, side] of [['Germany', 1], ['Italy', 1], ['Soviet Union', -1]] as const) if (name !== me && alive(d, name) && governmentOf(d, name) === COUNTRIES.find((c) => c.name === name)!.government) balance += side;
+    for (const [name, side] of [['Germany', 1], ['Italy', 1], ['Soviet Union', -1]] as const) if (!isHuman(d, name) && alive(d, name) && governmentOf(d, name) === COUNTRIES.find((c) => c.name === name)!.government) balance += side;
     s.spain = { state: 'war', balance };
     note(d, 'crisis', 'Civil war in Spain: the army rises against the Republic', ['Spain']);
   }
@@ -687,17 +689,17 @@ export function runStory(d: DipDraft, monthEnd: boolean, seed: number): void {
   }
 
   // April 1939: after Prague and Albania, Britain also promises to defend Greece. (An AI Britain only; a player decides for themselves.)
-  if (on('1939-04-13') && me !== 'United Kingdom' && alive(d, 'United Kingdom') && alive(d, 'Greece') && governmentOf(d, 'United Kingdom') === 'democracy' && hasPact(d.diplomacy, 'guarantee', 'United Kingdom', 'Poland') && !fighting(d, 'United Kingdom', 'Greece') && !allied(d.diplomacy, 'United Kingdom', 'Greece')) {
+  if (on('1939-04-13') && !isHuman(d, 'United Kingdom') && alive(d, 'United Kingdom') && alive(d, 'Greece') && governmentOf(d, 'United Kingdom') === 'democracy' && hasPact(d.diplomacy, 'guarantee', 'United Kingdom', 'Poland') && !fighting(d, 'United Kingdom', 'Greece') && !allied(d.diplomacy, 'United Kingdom', 'Greece')) {
     addPact(d, 'guarantee', 'United Kingdom', 'Greece');
     note(d, 'pact', 'The United Kingdom guarantees the independence of Greece', ['United Kingdom', 'Greece']);
   }
   // 31 March 1939: after Prague, an AI Britain promises to defend Poland on the real day. (A player gets a decision.)
-  if (on('1939-03-31') && me !== 'United Kingdom' && did(d, 'prague') && alive(d, 'United Kingdom') && alive(d, 'Poland') && governmentOf(d, 'United Kingdom') === 'democracy' && !hasPact(d.diplomacy, 'guarantee', 'United Kingdom', 'Poland') && !allied(d.diplomacy, 'United Kingdom', 'Poland') && !fighting(d, 'United Kingdom', 'Poland')) {
+  if (on('1939-03-31') && !isHuman(d, 'United Kingdom') && did(d, 'prague') && alive(d, 'United Kingdom') && alive(d, 'Poland') && governmentOf(d, 'United Kingdom') === 'democracy' && !hasPact(d.diplomacy, 'guarantee', 'United Kingdom', 'Poland') && !allied(d.diplomacy, 'United Kingdom', 'Poland') && !fighting(d, 'United Kingdom', 'Poland')) {
     addPact(d, 'guarantee', 'United Kingdom', 'Poland');
     note(d, 'pact', 'The United Kingdom guarantees the independence of Poland', ['United Kingdom', 'Poland']);
   }
   // 28 April 1939: Germany tears up its 1934 pact with Poland. (An AI Germany that has taken Prague; a player decides for themselves.)
-  if (on('1939-04-28') && me !== 'Germany' && did(d, 'prague') && hasPact(d.diplomacy, 'nonAggression', 'Germany', 'Poland')) {
+  if (on('1939-04-28') && !isHuman(d, 'Germany') && did(d, 'prague') && hasPact(d.diplomacy, 'nonAggression', 'Germany', 'Poland')) {
     d.diplomacy.pacts = d.diplomacy.pacts.filter((p) => !(p.kind === 'nonAggression' && ((p.a === 'Germany' && p.b === 'Poland') || (p.a === 'Poland' && p.b === 'Germany'))));
     note(d, 'pact', 'Germany renounces its non-aggression pact with Poland', ['Germany', 'Poland']);
   }
@@ -712,7 +714,7 @@ export function runStory(d: DipDraft, monthEnd: boolean, seed: number): void {
     const west = AGENDA.find((a) => a.id === 'west-belgium');
     const until = west ? aimDay(d, west) + 30 : dayOf(d.startDate, '1940-06-10');
     for (const name of ['France', 'United Kingdom', 'Germany']) {
-      if (name === me || !alive(d, name) || d.day > until) continue;
+      if (isHuman(d, name) || !alive(d, name) || d.day > until) continue;
       if (!(name === 'Germany' ? ['France', 'United Kingdom'].some((x) => fighting(d, 'Germany', x)) : fighting(d, name, 'Germany'))) continue;
       const why = name === 'Germany' ? 'its generals want the army back from Poland, and the winter past, before they attack in the West' : 'its generals plan to wait behind the Maginot line, as in 1939, until the blockade has worn Germany down';
       if (!s.effects.some((x) => x.id === 'phoney' && x.country === name)) effect(d, { id: 'phoney', country: name, until, attack: 1, defence: 1, why });
@@ -740,7 +742,7 @@ export function runStory(d: DipDraft, monthEnd: boolean, seed: number): void {
   // France has fallen to Germany: an armistice. A German player chooses; an AI Germany does what was done.
   if (d.capitulated.includes('France') && d.diplomacy.conquered.France === 'Germany' && !s.fired.includes('armistice')) {
     s.fired = [...s.fired, 'armistice'];
-    if (me === 'Germany') askEvent(d, EVENT_BY_ID.get('armistice-germany')!, me);
+    if (isHuman(d, 'Germany')) askEvent(d, EVENT_BY_ID.get('armistice-germany')!, 'Germany');
     else signArmistice(d);
   }
   // Liberation: a country under an armistice that has its capital back is itself again.
@@ -827,16 +829,16 @@ export function runStory(d: DipDraft, monthEnd: boolean, seed: number): void {
  */
 function allies(d: DipDraft): void {
   const uk = 'United Kingdom';
-  if (d.player === uk || !alive(d, uk) || governmentOf(d, uk) !== 'democracy') return;
+  if (isHuman(d, uk) || !alive(d, uk) || governmentOf(d, uk) !== 'democracy') return;
   for (const [name, by] of [['Norway', ['Germany']], ['Greece', ['Italy', 'Germany']]] as const) {
     const key = `allies-${name.toLowerCase()}`;
-    if (d.story.fired.includes(key) || !alive(d, name) || d.player === name) continue;
+    if (d.story.fired.includes(key) || !alive(d, name) || isHuman(d, name)) continue;
     const invader = by.find((x) => fighting(d, name, x) && fighting(d, uk, x));
     if (!invader) continue;
     d.story.fired = [...d.story.fired, key];
     if (allied(d.diplomacy, uk, name)) continue;
     addPact(d, 'alliance', uk, name);
-    if (alive(d, 'France') && fighting(d, 'France', invader) && !allied(d.diplomacy, 'France', name) && d.player !== 'France') addPact(d, 'alliance', 'France', name);
+    if (alive(d, 'France') && fighting(d, 'France', invader) && !allied(d.diplomacy, 'France', name) && !isHuman(d, 'France')) addPact(d, 'alliance', 'France', name);
     note(d, 'pact', `${name} joins the Allies: Britain promises to send troops`, [uk, name]);
   }
 }
@@ -871,7 +873,7 @@ function totalWar(d: DipDraft): void {
 export const VISTULA = { from: '1943-07-01', days: 165, attack: 0.65 };
 export function vistula(d: DipDraft): void {
   const su = 'Soviet Union';
-  if (d.story.fired.includes('vistula') || d.player === su || d.day < dayOf(d.startDate, VISTULA.from) || !alive(d, su) || !fighting(d, su, 'Germany')) return;
+  if (d.story.fired.includes('vistula') || isHuman(d, su) || d.day < dayOf(d.startDate, VISTULA.from) || !alive(d, su) || !fighting(d, su, 'Germany')) return;
   if (!VISTULA_LINE.some((p) => d.controller[p] === su)) return;
   d.story.fired = [...d.story.fired, 'vistula'];
   effect(d, { id: 'vistula', country: su, until: d.day + VISTULA.days, attack: VISTULA.attack, defence: 1, why: 'the armies have outrun their railways and must wait for fuel and shells' });
@@ -923,7 +925,7 @@ export const GREEK_NORTH = ['Epirus', 'Salonika'];
 function greeceGivesUp(d: DipDraft): void {
   const gr = 'Greece';
   const de = 'Germany';
-  if (d.player === gr || !alive(d, gr) || !alive(d, de) || !fighting(d, de, gr)) return;
+  if (isHuman(d, gr) || !alive(d, gr) || !alive(d, de) || !fighting(d, de, gr)) return;
   if (!withParts(GREEK_NORTH).every((p) => d.controller[p] !== gr && fighting(d, gr, d.controller[p]))) return;
   note(d, 'info', 'The Greek army in the north is cut off and surrenders. The King and the government leave Athens for Crete and Egypt', [gr, de]);
   capitulate(d, gr, de);
@@ -942,7 +944,7 @@ function greeceGivesUp(d: DipDraft): void {
 export function italyChangesSides(d: DipDraft): void {
   const s = d.story;
   const it = 'Italy';
-  if (d.player === it || !alive(d, it) || d.day < dayOf(d.startDate, ITALY_FALL.from) || s.fired.includes('italy-armistice')) return;
+  if (isHuman(d, it) || !alive(d, it) || d.day < dayOf(d.startDate, ITALY_FALL.from) || s.fired.includes('italy-armistice')) return;
   if (!s.fired.includes('italy-fall')) {
     if (!fighting(d, it, 'United Kingdom')) return;
     // A fascist government that has already fallen in a crisis (economy.ts) is Mussolini's fall come
@@ -971,12 +973,12 @@ export function italyChangesSides(d: DipDraft): void {
   const uk = 'United Kingdom';
   const de = 'Germany';
   // Britain first, so that its troops already in Italy stay as allies.
-  if (alive(d, uk) && governmentOf(d, uk) === 'democracy' && d.player !== uk) {
+  if (alive(d, uk) && governmentOf(d, uk) === 'democracy' && !isHuman(d, uk)) {
     addPact(d, 'alliance', uk, it);
     if (fighting(d, it, uk)) endWar(d, it, uk, 'white');
   }
   note(d, 'peace', 'Italy signs an armistice with the Allies and changes sides', [it, uk]);
-  if (alive(d, de) && governmentOf(d, de) === 'fascist' && d.player !== de) {
+  if (alive(d, de) && governmentOf(d, de) === 'fascist' && !isHuman(d, de)) {
     // Operation Achse: Germany seizes every Italian-held province where its divisions stand, and
     // every one it can reach by land from its own side of the line that is not next to the Allies:
     // northern and central Italy, Albania and the Italian zones in the Balkans. The Italian
@@ -1021,7 +1023,7 @@ export function italyChangesSides(d: DipDraft): void {
 function alaric(d: DipDraft): void {
   const de = 'Germany';
   const it = 'Italy';
-  if (d.player === de || !alive(d, de) || governmentOf(d, de) !== 'fascist' || !allied(d.diplomacy, de, it)) return;
+  if (isHuman(d, de) || !alive(d, de) || governmentOf(d, de) !== 'fascist' || !allied(d.diplomacy, de, it)) return;
   const enemies = new Set(d.wars.filter((k) => k.split('|').includes(de)).map((k) => k.split('|').find((x) => x !== de)!));
   const atFront = (p: number) => PROVINCES[p].neighbours.some((n) => enemies.has(d.controller[n]));
   const italy = withParts(ITALY_EUROPE.filter((n) => n !== 'Sardinia' && n !== 'Sicily')).filter((p) => d.controller[p] === it);
@@ -1051,7 +1053,7 @@ function alaric(d: DipDraft): void {
  */
 function coBelligerents(d: DipDraft): void {
   const it = 'Italy';
-  if (d.player === it) return;
+  if (isHuman(d, it)) return;
   const allied = d.units.filter((u) => u.owner !== it && fighting(d, u.owner, 'Germany')).map((u) => u.at);
   const nearest = (p: number) => allied.reduce((a, q) => Math.min(a, distanceKm(PROVINCES[p].centre, PROVINCES[q].centre)), Infinity);
   const mine = d.units.filter((u) => u.owner === it).map((u) => ({ u, far: nearest(u.at) })).sort((a, b) => a.far - b.far || a.u.id - b.u.id);

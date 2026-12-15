@@ -8,7 +8,7 @@ import type { Order, World } from '../src/sim/types';
 import { atWar, enemiesOf } from '../src/sim/war';
 import { applyOrders, dateLabel, newWorld, step } from '../src/sim/world';
 
-const as = (country: string | null, mode: 'story' | 'freeForAll' = 'story', seed = 'stage-f') => newWorld(mode, seed, '1936-01-01', country);
+const as = (country: string | null, mode: 'story' | 'freeForAll' = 'story', seed = 'stage-f') => newWorld(mode, seed, '1936-01-01', country ? [country] : []);
 const give = (w: World, ...orders: Order[]): World => applyOrders(w, orders);
 const id = (name: string) => provinceByName(name).id;
 /** Play until the date, answering nothing: decisions run out and take their fallback. */

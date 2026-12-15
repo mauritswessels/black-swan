@@ -10,7 +10,7 @@ import { POLICIES, runFinance } from '../src/sim/testeconomy';
 import type { Order, World } from '../src/sim/types';
 import { applyOrders, newWorld, step } from '../src/sim/world';
 
-const france = (seed = 'stage-d') => newWorld('freeForAll', seed, '1936-01-01', 'France');
+const france = (seed = 'stage-d') => newWorld('freeForAll', seed, '1936-01-01', ['France']);
 const give = (w: World, ...orders: Order[]): World => applyOrders(w, orders);
 const days = (w: World, n: number, orders: Order[] = []): World => {
   for (let d = 0; d < n; d++) w = step(w, d === 0 ? orders : []);
@@ -399,7 +399,7 @@ describe('AI countries at peace (bot playtest)', () => {
 
 describe('Italy after it changes sides', () => {
   it('raises no more than a small co-belligerent army (CO_BELLIGERENT_ARMY), however many men and rifles it has', () => {
-    const base = newWorld('freeForAll', 'co-belligerent', '1936-01-01', 'France');
+    const base = newWorld('freeForAll', 'co-belligerent', '1936-01-01', ['France']);
     const before = base.economies.Italy;
     const rich = (fired: string[]): World => {
       const w = { ...base, units: base.units.filter((u) => u.owner !== 'Italy' || u.id % 30 === 0), story: { ...base.story, fired } };

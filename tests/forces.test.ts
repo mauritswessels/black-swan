@@ -17,7 +17,7 @@ import { atWar } from '../src/sim/war';
 import { applyOrders, newWorld, step } from '../src/sim/world';
 
 // A quiet world: no pacts and no historical agenda, so these tests see only the navy and the air force.
-const as = (country: string | null, seed = 'stage-g') => quiet(newWorld('freeForAll', seed, '1936-01-01', country));
+const as = (country: string | null, seed = 'stage-g') => quiet(newWorld('freeForAll', seed, '1936-01-01', country ? [country] : []));
 const give = (w: World, ...orders: Order[]): World => applyOrders(w, orders);
 const id = (name: string) => provinceByName(name).id;
 const z = (zone: string) => ZONE_INDEX[zone];

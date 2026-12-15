@@ -36,7 +36,7 @@ function goodPlayer(w: World): Order[] {
 
 type Way = 'ai' | 'idle' | 'good';
 function run(way: Way, seed: string): string {
-  let w = newGame({ mode: 'story', start: '1939', player: way === 'ai' ? null : 'Poland', seed });
+  let w = newGame({ mode: 'story', start: '1939', players: way === 'ai' ? [] : ['Poland'], seed });
   const start = w.day;
   const before = w.units.filter((u) => u.owner === 'Poland').length;
   let warsaw = '';

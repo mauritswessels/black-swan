@@ -11,6 +11,7 @@ import { countryColour, landColour } from '../map/colours';
 import { COAST, countryLines, SHAPES, TABLE_H, TABLE_W } from '../map/geo';
 import { useGame } from '../store';
 import { Shell } from './Overlays';
+import { seat } from '../seat';
 
 /** The whole replay takes about this long. */
 const REPLAY_MS = 60000;
@@ -35,7 +36,7 @@ export function Replay() {
       </Shell>
     );
   }
-  const me = w.player;
+  const me = seat(w);
   // Who holds the most victory points this week, for the legend.
   const held = new Map<string, number>();
   for (const p of PROVINCES) held.set(frame.controller[p.id], (held.get(frame.controller[p.id]) ?? 0) + p.victoryPoints + 1);

@@ -302,7 +302,7 @@ export const OVERSEAS_SHARE: Record<string, number> = { Japan: 0.8 };
 export const SMALL_EXPEDITIONS: Record<string, number> = { Germany: 0.05 };
 export const expeditionShare = (country: string): number => OVERSEAS_SHARE[country] ?? SMALL_EXPEDITIONS[country] ?? EXPEDITION_SHARE;
 /** The share in this game: none beyond their operations for America and the Dominions in Story mode (1.9, operations.ts onlyOperations). */
-export const abroadShare = (w: Pick<World, 'mode' | 'player' | 'story'>, country: string): number => (onlyOperations(w, country) ? 0 : expeditionShare(country));
+export const abroadShare = (w: Pick<World, 'mode' | 'players' | 'story'>, country: string): number => (onlyOperations(w, country) ? 0 : expeditionShare(country));
 /** Divisions sent by sea in one day, at most. */
 const SHIPPED_PER_DAY = 3;
 

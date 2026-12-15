@@ -8,6 +8,7 @@ import { attackMenu, type MenuOption } from '../../sim/strike';
 import { PROVINCES } from '../../sim/map';
 import { picturesOf } from '../forces';
 import { useGame } from '../store';
+import { seat } from '../seat';
 
 const WIDTH = 340;
 
@@ -30,7 +31,7 @@ export function AttackMenuView({ province, x, y, width, height }: { province: nu
   const world = useGame((s) => s.world)!;
   const selection = useGame((s) => s.selection);
   const { strike, closeMenu } = useGame.getState();
-  const me = world.player;
+  const me = seat(world);
   const ctx = selection?.kind === 'units' ? { units: selection.ids } : selection?.kind === 'army' ? { army: selection.id } : {};
   const menu = useMemo(() => (me ? attackMenu(world, me, province, ctx, picturesOf(world)) : null), [world, me, province, selection]); // eslint-disable-line react-hooks/exhaustive-deps
   const [active, setActive] = useState(0);

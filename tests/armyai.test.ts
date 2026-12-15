@@ -16,7 +16,7 @@ let next = 100000;
 const div = (owner: string, where: string, more: Partial<Unit> = {}): Unit => ({ id: next++, owner, type: 'infantry', at: id(where), strength: 100, organisation: 100, path: [], progress: 0, dugIn: 0, supply: 1, ...more });
 /** A Story world on a given date, with these wars and nothing else changed. */
 const storyOn = (date: string, wars: string[], player: string | null = null): World => {
-  const w = newWorld('story', 'army-ai', '1936-01-01', player);
+  const w = newWorld('story', 'army-ai', '1936-01-01', player ? [player] : []);
   // Without the Pacific war (1.10), which would otherwise start all at once on the jump to a date years ahead.
   return { ...w, day: dayOf(w.startDate, date), wars, story: { ...w.story, pacific: undefined } };
 };

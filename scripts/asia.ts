@@ -15,7 +15,7 @@ const seed = args[0] ?? 'asia-1';
 const end = args[1] ?? '1942-01-01';
 const out = args[2];
 const ASIA = ['Japan', 'China', 'Manchukuo', 'Chinese Communists', 'Mongolia'];
-let w = newGame({ mode: 'story', start: '1936', player: null, seed });
+let w = newGame({ mode: 'story', start: '1936', players: [], seed });
 const china = PROVINCES.filter((p) => p.owner === 'China');
 const total = china.reduce((a, p) => a + p.victoryPoints, 0);
 const named = ['Peiping', 'Shanghai', 'Kiangsu', 'Hupeh', 'Kwangtung', 'Chungking', 'Shensi', 'Primorye', 'Eastern Mongolia'].map((n) => PROVINCES.find((p) => p.name === n)!);

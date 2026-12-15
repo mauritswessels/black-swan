@@ -134,7 +134,7 @@ describe('the road to Pearl Harbor (1.10)', () => {
     expect(reach.has(id('Bengal'))).toBe(false);
     expect(reach.has(id('Assam'))).toBe(false);
     expect(reachOf(at(x, '1944-03-10'), JP, 'United Kingdom')!.has(id('Assam'))).toBe(true);
-    expect(reachOf({ ...x, player: JP }, JP, 'United Kingdom')).toBeNull();
+    expect(reachOf({ ...x, players: [JP] }, JP, 'United Kingdom')).toBeNull();
   });
 
   it('every Pacific operation names real beaches, and the island garrisons real islands', () => {
@@ -149,10 +149,10 @@ describe('the road to Pearl Harbor (1.10)', () => {
   });
 
   it('asks an American player about the embargo, and a Japanese player about the attack', () => {
-    const us = step(war(at(newWorld('story', 'pacific-us', '1936-01-01', US), '1941-08-01'), [JP, 'China']));
+    const us = step(war(at(newWorld('story', 'pacific-us', '1936-01-01', [US]), '1941-08-01'), [JP, 'China']));
     expect(us.diplomacy.decisions.some((q) => q.country === US && q.event === 'usa-embargo')).toBe(true);
     expect(us.story.pacific!.embargo).toBeNull();
-    let jp = war(at(newWorld('story', 'pacific-jp', '1936-01-01', JP), '1941-11-26'), [JP, 'China']);
+    let jp = war(at(newWorld('story', 'pacific-jp', '1936-01-01', [JP]), '1941-11-26'), [JP, 'China']);
     jp = { ...jp, story: { ...jp.story, pacific: { ...jp.story.pacific!, embargo: 0 } } };
     jp = step(jp);
     expect(jp.diplomacy.decisions.some((q) => q.country === JP && q.event === 'strike-south')).toBe(true);

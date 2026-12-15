@@ -1,12 +1,13 @@
 /**
- * One day of a game with a human player: the player's orders, plus the AI's orders for every
- * other country, then step().
+ * One day of a game: the players' orders, plus the AI's orders for every other country, then step().
+ * A game can have no player (the AI plays alone), one, or up to eight (players.ts).
  *
  * Every AI country runs its economy (aiEconomy.ts) and its diplomacy (agenda.ts) every day.
  * Its army commander (ai.ts) gives orders while the country is at war, or about to start a war
  * its government has planned; its admirals and air marshals (aiForces.ts) and its paratroopers
  * (strike.ts) only while it is at war.
- * The player's armies (armies.ts) give their divisions orders every day, the AI's front code included.
+ * The players' armies (armies.ts) give their divisions orders every day, the AI's front code included.
+ * A country a person leads never gets the AI, even while its player is away.
  */
 import { aiDiplomacyOrders, plannedWars } from './agenda';
 import { aiOrders, foeInTheatre, splitTheatres } from './ai';
@@ -21,33 +22,52 @@ import { isEconomyOrder } from './economy';
 import { opportunistOrders } from './opportunist';
 import { armyOrders, isArmyOrder } from './armies';
 import { aiDropOrders } from './strike';
+import { dueToday, isHuman, leadPlayer, type Stamped } from './players';
 import type { Order, World } from './types';
 import { step } from './world';
 
 /** The countries the AI is leading in a war today. */
 export function aiCountries(w: World): string[] {
   const out = new Set<string>();
-  for (const key of w.wars) for (const name of key.split('|')) if (name !== w.player) out.add(name);
+  for (const key of w.wars) for (const name of key.split('|')) if (!isHuman(w, name)) out.add(name);
   return [...out].sort();
 }
 
-/** Only the player's own orders count: a bug in the screen cannot move the enemy or sign for another country. */
-export function ownOrders(w: World, orders: Order[]): Order[] {
-  const own = new Set(w.units.filter((u) => u.owner === w.player).map((u) => u.id));
+/**
+ * Only a player's own orders count: a bug in the screen, or a tampered computer in a game with
+ * friends, cannot move another country's divisions or sign for it. `country` is the player who
+ * gave the orders; in single-player, the only one. A country nobody plays gives no orders here.
+ */
+export function ownOrders(w: World, orders: Order[], country: string | null = leadPlayer(w)): Order[] {
+  if (!country || !isHuman(w, country) || !orders.length) return [];
+  const own = new Set(w.units.filter((u) => u.owner === country).map((u) => u.id));
   return orders.filter((o) => {
     if (o.type === 'move' || o.type === 'halt' || o.type === 'ship' || o.type === 'drop') return own.has(o.unit);
-    if (o.type === 'strike') return o.country === w.player;
-    if (o.type === 'fleet' || o.type === 'transfer') return w.fleets.some((f) => f.id === o.fleet && f.owner === w.player);
-    if (o.type === 'wing') return w.wings.some((x) => x.id === o.wing && x.owner === w.player);
-    if (isEconomyOrder(o) || isArmyOrder(o)) return o.country === w.player;
+    if (o.type === 'strike') return o.country === country;
+    if (o.type === 'fleet' || o.type === 'transfer') return w.fleets.some((f) => f.id === o.fleet && f.owner === country);
+    if (o.type === 'wing') return w.wings.some((x) => x.id === o.wing && x.owner === country);
+    if (isEconomyOrder(o) || isArmyOrder(o)) return o.country === country;
     // Peace is offered, never simply made; and the historical agenda belongs to the AI.
     if (o.type === 'makePeace' || o.type === 'aim') return false;
-    if (isDiplomacyOrder(o)) return o.by === w.player;
+    if (isDiplomacyOrder(o)) return o.by === country;
     return false;
   });
 }
 
-export function advance(w: World, playerOrders: Order[] = []): World {
+/**
+ * Today's orders from a game's order log (players.ts Stamped), each checked against the country
+ * that gave it, in the order of the log. Orders for other days are left out.
+ */
+export function stampedOrders(w: World, log: Stamped[]): Order[] {
+  return dueToday(w, log).flatMap((s) => ownOrders(w, [s.order], s.country));
+}
+
+/**
+ * One day. `playerOrders` are orders from the keyboard, for the first player (single-player);
+ * `log` holds orders from every player, stamped with the day and the country (multiplayer).
+ * The keyboard's orders come first, then the log's in its order.
+ */
+export function advance(w: World, playerOrders: Order[] = [], log: Stamped[] = []): World {
   const fighting = aiCountries(w);
   // An army moves up to the border in the weeks before a war its government has planned.
   const planned = new Map<string, string[]>();
@@ -67,7 +87,7 @@ export function advance(w: World, playerOrders: Order[] = []): World {
     // And the Pacific landings go in on their timetable (pacificAi.ts).
     ...(seen && friends && fighting.includes(c) ? waveLandings(w, c, seen.sea, friends) : []),
   ]);
-  // The player's armies carry out their orders (armies.ts). Orders the player gives by hand today come after, so they win.
+  // The players' armies carry out their orders (armies.ts). Orders the players give by hand today come after, so they win.
   const generals = [...new Set((w.armies ?? []).map((a) => a.owner))].sort();
   let pics = seen;
   const armies = generals.flatMap((c) => {
@@ -75,5 +95,5 @@ export function advance(w: World, playerOrders: Order[] = []): World {
     return armyOrders(w, c, { sea: pics.sea, air: pics.air.battle });
   });
   // Every other country runs its own economy and its own diplomacy, at peace or at war.
-  return step(w, [...armies, ...ownOrders(w, playerOrders), ...ai, ...allAiEconomyOrders(w), ...aiDiplomacyOrders(w), ...opportunistOrders(w)]);
+  return step(w, [...armies, ...ownOrders(w, playerOrders), ...stampedOrders(w, log), ...ai, ...allAiEconomyOrders(w), ...aiDiplomacyOrders(w), ...opportunistOrders(w)]);
 }

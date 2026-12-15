@@ -36,6 +36,7 @@ import { convoyRoute } from './navy';
 import { EUROPE_ZONES, noShips, ZONE_INDEX, zonePath, type SeaPicture } from './sea';
 import type { Economy, Fleet, LineKind, Order, Shipment, World } from './types';
 import { warKey } from './war';
+import { isHuman } from './players';
 
 export const US = 'United States';
 
@@ -98,7 +99,7 @@ export interface AidRoute {
   /** The most it carries in a month, in factory-days of equipment (the roads to China). */
   cap?: (w: AidView) => number;
 }
-type AidView = Pick<World, 'day' | 'startDate' | 'controller' | 'wars' | 'capitulated' | 'economies' | 'mode' | 'player'> & { asleep?: string[]; story: World['story'] };
+type AidView = Pick<World, 'day' | 'startDate' | 'controller' | 'wars' | 'capitulated' | 'economies' | 'mode' | 'players'> & { asleep?: string[]; story: World['story'] };
 
 const Z = (id: string): number => ZONE_INDEX[id];
 const P = (name: string): number => PROVINCES.find((p) => p.name === name)!.id;
@@ -171,7 +172,7 @@ function monthlyOutput(e: Economy, lineRate: Record<LineKind, number>, wanted: S
  */
 export function aiLendLeaseOrder(w: World, lineRate: Record<LineKind, number>): Order | null {
   const e = w.economies[US];
-  if (!e || w.player === US || !americaAwake(w)) return null;
+  if (!e || isHuman(w, US) || !americaAwake(w)) return null;
   const list = recipients(w);
   const wanted = new Set<LineKind>(list.flatMap((r) => Object.keys(LEND_LEASE_GOODS[r.to] ?? {}) as LineKind[]));
   const target = list.reduce((a, r) => a + wantOf(r.to) * (r.pays ? CASH_SHARE : 1), 0);
@@ -317,7 +318,7 @@ export function lendLeaseAct(d: DipDraft): void {
   shift(d.diplomacy, US, 'United Kingdom', 10);
   shift(d.diplomacy, US, 'Germany', -10);
   const e = d.economies[US];
-  if (e && d.player === US && !e.lendLease) e.lendLease = 0.2;
+  if (e && isHuman(d, US) && !e.lendLease) e.lendLease = 0.2;
   note(d, 'info', 'The Lend-Lease Act: "the arsenal of democracy" will lend arms to the countries fighting the Axis, without payment in cash', [US]);
 }
 
@@ -337,7 +338,7 @@ function americaDeclares(d: DipDraft, on: string): void {
 /** The United Nations: an AI America and the great powers fighting the same enemy become allies. */
 function joinTheAllies(d: DipDraft, foe: string): void {
   for (const x of ['United Kingdom', 'Soviet Union', ...DOMINIONS]) {
-    if (x === d.player || d.player === US || !alive(d, x) || !fighting(d, x, foe) || allied(d.diplomacy, US, x) || fighting(d, x, US)) continue;
+    if (isHuman(d, x) || isHuman(d, US) || !alive(d, x) || !fighting(d, x, foe) || allied(d.diplomacy, US, x) || fighting(d, x, US)) continue;
     addPact(d, 'alliance', US, x);
     note(d, 'pact', `${US} and ${x} become allies against ${foe}`, [US, x]);
   }
@@ -388,7 +389,7 @@ export function torch(d: DipDraft & Partial<Pick<World, 'fleets'>>): void {
   });
   note(d, 'war', `Operation Torch: American and British troops land in Morocco and Algeria. After three days of fighting the French there change sides`, [US, 'France', 'United Kingdom']);
   // Tunisia: the Axis gets there first.
-  const axis = ['Germany', 'Italy'].find((x) => alive(d, x) && x !== d.player && (fighting(d, x, US) || fighting(d, x, 'United Kingdom')));
+  const axis = ['Germany', 'Italy'].find((x) => alive(d, x) && !isHuman(d, x) && (fighting(d, x, US) || fighting(d, x, 'United Kingdom')));
   const tunisia = TORCH.tunisia.flatMap((n) => partsOf(P(n)));
   if (axis) {
     for (const p of tunisia) if (d.controller[p] === 'France') d.controller[p] = axis;
@@ -406,10 +407,10 @@ export function torch(d: DipDraft & Partial<Pick<World, 'fleets'>>): void {
   }
   // Case Anton: Germany occupies the rest of France, and the French fleet scuttles itself at Toulon.
   const de = 'Germany';
-  if (!alive(d, de) || d.player === de || governmentOf(d, de) !== 'fascist') return;
+  if (!alive(d, de) || isHuman(d, de) || governmentOf(d, de) !== 'fascist') return;
   const zone = new Set(VICHY_MAINLAND.flatMap((n) => partsOf(P(n))));
   for (const p of zone) if (d.controller[p] === 'France') d.controller[p] = de;
-  const italy = alive(d, 'Italy') && allied(d.diplomacy, de, 'Italy') && d.player !== 'Italy' ? 'Italy' : de;
+  const italy = alive(d, 'Italy') && allied(d.diplomacy, de, 'Italy') && !isHuman(d, 'Italy') ? 'Italy' : de;
   for (const p of partsOf(P('Corsica'))) if (d.controller[p] === 'France') d.controller[p] = italy;
   d.units = d.units.filter((u) => !(u.owner === 'France' && (zone.has(u.at) || PROVINCES[u.at].name === 'Corsica')));
   if (d.fleets) for (const f of d.fleets) if (f.owner === 'France') f.ships = noShips();
@@ -422,8 +423,7 @@ export function torch(d: DipDraft & Partial<Pick<World, 'fleets'>>): void {
  */
 export function runAmerica(d: DipDraft & Partial<Pick<World, 'fleets' | 'nextForceId'>>, monthEnd: boolean): void {
   if (!americaAwake(d)) return;
-  const me = d.player;
-  const ai = me !== US && alive(d, US) && governmentOf(d, US) === 'democracy';
+  const ai = !isHuman(d, US) && alive(d, US) && governmentOf(d, US) === 'democracy';
   const uk = 'United Kingdom';
   const ukFights = (x: string) => fighting(d, uk, x);
 
@@ -431,7 +431,7 @@ export function runAmerica(d: DipDraft & Partial<Pick<World, 'fleets' | 'nextFor
   // September 1939 to Finland, Hungary and Romania in December 1941), and at peace when it is.
   const joined = new Map<string, string[]>();
   for (const dom of DOMINIONS) {
-    if (dom === me || !alive(d, dom) || !alive(d, uk) || !allied(d.diplomacy, uk, dom)) continue;
+    if (isHuman(d, dom) || !alive(d, dom) || !alive(d, uk) || !allied(d.diplomacy, uk, dom)) continue;
     for (const key of [...d.wars]) {
       const [a, b] = key.split('|');
       const foe = a === uk ? b : b === uk ? a : null;
@@ -490,12 +490,12 @@ export function pearlHarbor(d: DipDraft): void {
   const declares = pacific ? pacific.pearl !== undefined && d.day >= pacific.pearl + 4 : since(d, AMERICA.germanyDeclares);
   if (!fired(d, 'pearl-harbor') || fired(d, 'axis-declares') || !declares) return;
   const de = 'Germany';
-  if (d.player === de) return; // a German player is asked (story.ts)
+  if (isHuman(d, de)) return; // a German player is asked (story.ts)
   fire(d, 'axis-declares');
   if (!alive(d, de) || governmentOf(d, de) !== 'fascist' || !fighting(d, de, 'United Kingdom') || fighting(d, de, US)) return;
   axisDeclares(d, de);
   const it = 'Italy';
-  if (it !== d.player && alive(d, it) && governmentOf(d, it) === 'fascist' && allied(d.diplomacy, de, it) && !fighting(d, it, US)) axisDeclares(d, it);
+  if (!isHuman(d, it) && alive(d, it) && governmentOf(d, it) === 'fascist' && allied(d.diplomacy, de, it) && !fighting(d, it, US)) axisDeclares(d, it);
 }
 
 /** For the screens: a month of American aid in words. */

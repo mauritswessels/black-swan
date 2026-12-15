@@ -46,7 +46,7 @@ import { musterPoint } from './economy';
 import { navalPicture } from './navy';
 import { COAST, europeanSeas, seaRoute, type SeaPicture } from './sea';
 import { enemiesOf, warKey } from './war';
-import { activeOperations, endedOperations, landedOperations, reachOf, watchOf, type Operation } from './operations';
+import { activeOperations, endedOperations, guardPosts, landedOperations, reachOf, watchOf, type Operation } from './operations';
 
 export interface AiOptions {
   /** Attack when the estimated odds of outlasting the defenders are at least this. */
@@ -228,14 +228,15 @@ function theatreFronts(w: World, country: string, plannedAll: string[], theatre:
   // behind it. Giving the main Soviet front first call made it starve the southern fronts in 1941 and the Caucasus fell.
   const main = fronts.filter((f) => isMajor(f.foe)).sort((a, b) => b.near - a.near)[0];
   if (main) (main.homeFront = main.invaded), (main.invaded = false);
-  share(fronts, w.units.filter((u) => u.owner === country && !u.sea && !u.landing && !u.drop && inTheatre(theatre, u.at)).length);
+  const size = w.units.filter((u) => u.owner === country && !u.sea && !u.landing && !u.drop && inTheatre(theatre, u.at)).length;
+  share(fronts, size, theatre === 'world' ? 0 : guardPosts(w, country, size).reduce((a, g) => a + g.want, 0));
   return fronts;
 }
 
 /** Share `army` divisions between the fronts: guards first, then the small enemies, then the great fronts by the enemy facing them. */
-function share(fronts: Front[], army: number): void {
+function share(fronts: Front[], army: number, guarded = 0): void {
   if (!fronts.length) return;
-  let left = army >= 30 ? Math.floor(army * (1 - HOME_SHARE)) : army;
+  let left = army >= 30 ? Math.max(0, Math.floor(army * (1 - HOME_SHARE)) - guarded) : army;
   const guards = fronts.reduce((a, f) => a + f.guard, 0);
   const scale = guards > left ? left / guards : 1;
   for (const f of fronts) {
@@ -448,10 +449,15 @@ export function aiOrders(w: World, country: string, opts: AiOptions = {}): Order
   // Not when the main front itself runs across the homeland, as the Soviet one did from June 1941: every division is needed there.
   const homeWant = !army && mine.length >= 30 && [...enemies].some(isMajor) && !fronts.some((f) => f.homeFront) ? Math.floor(HOME_SHARE * mine.length) : 0;
   let homeMissing = homeWant - pool.filter((u) => atHome(station(u))).length;
+  // Guard posts (operations.ts guardPosts): the Atlantic Wall, Italy and Berlin, garrisons kept away from the fronts.
+  const posts = (army || theatre === 'world' ? [] : guardPosts(w, country, mine.length)).map((g) => ({ ...g, ids: new Set(g.provinces), missing: 0 }));
+  const postOf = (p: number) => posts.find((g) => g.ids.has(p));
+  for (const g of posts) g.missing = g.want - pool.filter((u) => g.ids.has(station(u))).length;
+  const wallMissing = posts.some((g) => g.missing > 0) ? 1 : 0;
   for (const f of fronts) {
     const list = members.get(f)!;
     const spare = list.length - f.share;
-    if (spare <= ((homeShort || homeMissing > 0) && !f.invaded ? 0 : Math.max(2, Math.ceil(0.15 * f.share)))) continue;
+    if (spare <= ((homeShort || homeMissing > 0 || wallMissing > 0) && !f.invaded ? 0 : Math.max(2, Math.ceil(0.15 * f.share)))) continue;
     const behind = (u: Unit) => (lineOf.get(station(u)) === f ? 1 : 0);
     const movable = list
       .filter((u) => !used.has(u.id) && !attacking(u) && !w.battles.some((b) => b.province === u.at))
@@ -476,6 +482,7 @@ export function aiOrders(w: World, country: string, opts: AiOptions = {}): Order
   const short = fronts.filter((f) => members.get(f)!.length < f.share).sort((a, b) => b.share - members.get(b)!.length - (a.share - members.get(a)!.length) || (a.foe < b.foe ? -1 : 1));
   // The home reserve is not handed out to the other fronts (the lowest ids at home, so it does not change from day to day).
   const reserve = new Set(pool.filter((u) => atHome(station(u))).sort((a, b) => a.id - b.id).slice(0, homeWant).map((u) => u.id));
+  for (const g of posts) for (const u of pool.filter((x) => g.ids.has(station(x))).sort((a, b) => a.id - b.id).slice(0, g.want)) reserve.add(u.id);
   const free = pool.filter((u) => !used.has(u.id) && !reserve.has(u.id)).sort((a, b) => a.id - b.id);
   const centre = (f: Front): [number, number] => {
     const xs = f.provinces.map((p) => PROVINCES[p].centre);
@@ -667,6 +674,16 @@ export function aiOrders(w: World, country: string, opts: AiOptions = {}): Order
           continue;
         }
       }
+      // Or to a guard post that is short, its emptiest province first.
+      const post = postOf(here) ? undefined : posts.find((g) => g.missing > 0);
+      if (post) {
+        const to = postRoom(post.ids, here);
+        if (to >= 0) {
+          post.missing--;
+          moveTo(u, to);
+          continue;
+        }
+      }
       if (crowded) moveTo(u, nearestRoom(here));
       continue;
     }
@@ -737,6 +754,18 @@ export function aiOrders(w: World, country: string, opts: AiOptions = {}): Order
     if (capital === null) return -1;
     if (roomAt(capital) > 0) return capital;
     return nearestRoom(capital, atHome);
+  }
+
+  /** The province of a guard post reachable by land with the fewest divisions for its room, or -1. */
+  function postRoom(ids: Set<number>, from: number): number {
+    let best = -1;
+    let bestLoad = Infinity;
+    for (const p of ids) {
+      if (piece[p] !== piece[from] || roomAt(p) <= 0) continue;
+      const load = (crowd.get(p) ?? 0) / supplyCapacity(p);
+      if (load < bestLoad) (best = p), (bestLoad = load);
+    }
+    return best;
   }
 
   /** The nearest friendly province, through friendly land, that can feed one more division. A big army keeps its reserves in depth. */

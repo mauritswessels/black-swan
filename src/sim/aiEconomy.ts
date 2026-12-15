@@ -79,7 +79,8 @@ const ARMY_MIX: Record<UnitType, number> = { infantry: 0.6, armour: 0.2, artille
 /** Share of military factories building warships, for the countries with a navy to speak of. Britain builds escorts, Germany submarines. */
 const NAVY_MIX: Record<string, Partial<Record<LineKind, number>>> = {
   'United Kingdom': { escort: 0.05, capital: 0.02 },
-  Germany: { submarine: 0.03 },
+  // 1.11: was 0.03. Germany commissioned about 200 U-boats a year in 1941 to 1943.
+  Germany: { submarine: 0.04 },
   Italy: { escort: 0.02, submarine: 0.01 },
   France: { escort: 0.02, capital: 0.01 },
   'Soviet Union': { submarine: 0.02, escort: 0.01 },

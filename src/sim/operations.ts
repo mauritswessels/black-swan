@@ -19,7 +19,7 @@
 import { ATLANTIC } from './countries';
 import { partsOf, PROVINCES } from './map';
 import type { World } from './types';
-import { SHOCK } from './story';
+import { ITALY_FALL, SHOCK } from './story';
 import { atWar } from './war';
 
 export interface Operation {
@@ -345,6 +345,80 @@ export function reachOf(w: World, country: string, foe: string): Set<number> | n
   if (!REACH_FOES.includes(foe)) return null;
   const out = new Set<number>();
   for (const [date, ids] of REACH_IDS) if (w.day >= dayOf(w.startDate, date)) for (const p of ids) out.add(p);
+  return out;
+}
+
+/**
+ * The Atlantic Wall (1.11). From Hitler's Directive 40 of March 1942 Germany fortified the coast
+ * from Holland to the Spanish border and kept an army in the West to meet a landing: about 30
+ * divisions in 1942 and nearly 60 by June 1944, about a fifth of the army. An AI Germany at war with
+ * Britain or America keeps `share` of its divisions in these coastal provinces of France and the
+ * Low Countries while it holds them, and more from Directive 51 (ai.ts wallShare). Before 1.11 it kept almost none in the West, and the
+ * landings in Normandy met an empty France and reached the Rhine in weeks.
+ */
+export const WEST_WALL = {
+  by: 'Germany', from: '1942-03-23', share: 0.06,
+  /** Directive 51, 3 November 1943: the danger in the West now outweighed the East, and the West was to be reinforced. */
+  reinforced: { from: '1943-11-03', share: 0.15 },
+  coast: ['Holland', 'South Holland', 'Flanders', 'Flanders and Artois', 'Upper Normandy', 'Normandy', 'Upper Brittany', 'Brittany', 'Gascony', 'Languedoc', 'Provence'],
+};
+const WALL_IDS = WEST_WALL.coast.map(P);
+/** The share of its army an AI country keeps on the Atlantic Wall today. */
+export const wallShare = (w: World): number => (w.day >= dayOf(w.startDate, WEST_WALL.reinforced.from) ? WEST_WALL.reinforced.share : WEST_WALL.share);
+/** The coastal provinces an AI country guards against a landing today (WEST_WALL), or none. */
+export function westWall(w: World, country: string): number[] {
+  if (w.mode !== 'story' || country !== WEST_WALL.by || country === w.player || w.story.lesson || w.day < dayOf(w.startDate, WEST_WALL.from)) return [];
+  if (!['United Kingdom', 'United States'].some((x) => atWar(w, country, x))) return [];
+  return WALL_IDS.filter((p) => w.controller[p] === country);
+}
+
+/**
+ * Italy (1.11). From Mussolini's fall Germany kept an army in Italy (story.ts alaric): about 16
+ * divisions, then 20 to 25 under Kesselring, who held the Allies south of Rome until June 1944 and
+ * on the Gothic Line until April 1945. An AI Germany keeps ITALY_FALL.alaric divisions on the
+ * Italian mainland while it or its Italian ally holds some of it and it is at war with Britain or
+ * America. (Before 1.11 nobody held Italy after the armistice: the Italian army and then the
+ * Allies walked up it into Austria and Bavaria within months.)
+ */
+const ITALY_MAINLAND = named('Calabria', 'Campania', 'Apulia', 'Lazio', 'Umbria', 'Emilia', 'Lombardy', 'Piedmont', 'Veneto');
+export function italyGuard(w: World, country: string): number[] {
+  if (w.mode !== 'story' || country !== 'Germany' || country === w.player || w.story.lesson || !w.story.fired.includes('italy-fall')) return [];
+  if (!['United Kingdom', 'United States'].some((x) => atWar(w, country, x))) return [];
+  return ITALY_MAINLAND.filter((p) => w.controller[p] === country || (w.controller[p] === 'Italy' && !atWar(w, country, 'Italy')));
+}
+
+/** A stretch of land an AI country keeps a garrison on, away from its fronts: its provinces and how many divisions. */
+/**
+ * The defence of Berlin (1.11). Once enemies stood on German soil, Berlin was made a fortress
+ * and the approaches to it, from the Seelow Heights to the city, were held by about a dozen
+ * divisions and the Volkssturm in April 1945. An AI fascist Germany at war with Britain or America
+ * keeps `divisions` in its capital from the day an enemy holds any of its own land of 1936. Before
+ * 1.11 Berlin was often empty, and in one run in sixteen a Soviet thrust took it in January 1944
+ * with 300 German divisions in the field.
+ */
+export const BERLIN_GUARD = { by: 'Germany', divisions: 10 };
+export function capitalGuard(w: World, country: string): number[] {
+  if (w.mode !== 'story' || country !== BERLIN_GUARD.by || country === w.player || w.story.lesson) return [];
+  if (w.economies[country]?.government !== 'fascist' || !['United Kingdom', 'United States'].some((x) => atWar(w, country, x))) return [];
+  const capital = PROVINCES.find((p) => p.capital && p.owner === country);
+  if (!capital || w.controller[capital.id] !== country) return [];
+  const invaded = PROVINCES.some((p) => p.owner === country && w.controller[p.id] !== country && atWar(w, country, w.controller[p.id]));
+  return invaded ? [capital.id] : [];
+}
+
+export interface GuardPost {
+  provinces: number[];
+  want: number;
+}
+/** Every guard post of an AI country today, for an army of `size` divisions (ai.ts). */
+export function guardPosts(w: World, country: string, size: number): GuardPost[] {
+  const out: GuardPost[] = [];
+  const wall = westWall(w, country);
+  if (wall.length) out.push({ provinces: wall, want: Math.floor(wallShare(w) * size) });
+  const italy = italyGuard(w, country);
+  if (italy.length) out.push({ provinces: italy, want: Math.min(ITALY_FALL.alaric, Math.floor(0.08 * size)) });
+  const berlin = capitalGuard(w, country);
+  if (berlin.length) out.push({ provinces: berlin, want: Math.min(BERLIN_GUARD.divisions, Math.floor(0.1 * size)) });
   return out;
 }
 

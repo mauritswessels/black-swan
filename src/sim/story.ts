@@ -29,7 +29,8 @@ import { AGENDA, aimDay, dayOf, surpriseLanding } from './agenda';
 import { CHAPTERS } from './chapters';
 import { COUNTRIES } from './countries';
 import { addPact, alive, allied, AMERICAN_WAR_OPINION, ask, between, capitulate, dropPacts, endWar, governmentOf, hasPact, isMajor, note, raiseTension, relation, restore, setEventHook, shift, startWar, type DipDraft } from './diplomacy';
-import { afar, beyond, OUTPOST, partsOf, PROVINCES } from './map';
+import { afar, beyond, distanceKm, OUTPOST, partsOf, PROVINCES } from './map';
+import { CO_BELLIGERENT_ARMY } from './aiEconomy';
 import { Rng, seedFrom } from './rng';
 import type { ArmyEffect, Decision, LineKind, StartId, StoryState } from './types';
 import { warKey } from './war';
@@ -92,7 +93,7 @@ export const CHINA_AID: { by: string; from: string; until: string; goods: Partia
  * later Italy signs an armistice, makes peace with its enemies, and joins the Allies; Germany,
  * if it is still ruled as before, invades its former ally. This happens only to an AI Italy.
  */
-export const ITALY_FALL = { from: '1943-07-25', days: 45, warSupport: 35 };
+export const ITALY_FALL = { from: '1943-07-25', days: 45, warSupport: 35, alaric: 16 };
 /** Italy's provinces in Europe, as opposed to its colonies in Africa. */
 const ITALY_EUROPE = ['Sicily', 'Calabria', 'Campania', 'Apulia', 'Lazio', 'Umbria', 'Emilia', 'Lombardy', 'Piedmont', 'Veneto', 'Sardinia'];
 /** A list of province names, with every part cut from them for the finer map (map.ts). */
@@ -767,6 +768,8 @@ export function runStory(d: DipDraft, monthEnd: boolean, seed: number): void {
   allies(d);
   greeceGivesUp(d);
   italyChangesSides(d);
+  vistula(d);
+  volkssturm(d);
 
   // Lend-Lease, once a month: from 1.9 it is shipped from America's own factories (america.ts).
   // A game saved before 1.9, with America asleep, keeps the equipment of 1.8 that came from off the map.
@@ -857,6 +860,58 @@ function totalWar(d: DipDraft): void {
 }
 
 /**
+ * The Vistula (1.11). In the summer of 1944 the Red Army freed the last of its own land in
+ * Operation Bagration and went on to the Vistula, then stopped: its railways ran back 500 km over
+ * wrecked lines that had to be re-laid to the Russian gauge, and its armies had used up their fuel
+ * and shells. The front before Warsaw stood still from August 1944 until the January offensive of
+ * 1945. When an AI Soviet Union at war with Germany first stands on the Vistula (VISTULA_LINE),
+ * from VISTULA.from, its divisions attack at VISTULA.attack for VISTULA.days while the supply lines
+ * catch up. (Before 1.11 the Red Army went on from its border to Berlin in two or three months.)
+ */
+export const VISTULA = { from: '1943-07-01', days: 165, attack: 0.65 };
+export function vistula(d: DipDraft): void {
+  const su = 'Soviet Union';
+  if (d.story.fired.includes('vistula') || d.player === su || d.day < dayOf(d.startDate, VISTULA.from) || !alive(d, su) || !fighting(d, su, 'Germany')) return;
+  if (!VISTULA_LINE.some((p) => d.controller[p] === su)) return;
+  d.story.fired = [...d.story.fired, 'vistula'];
+  effect(d, { id: 'vistula', country: su, until: d.day + VISTULA.days, attack: VISTULA.attack, defence: 1, why: 'the armies have outrun their railways and must wait for fuel and shells' });
+  note(d, 'info', 'The Red Army has freed the last of its own land. Its supply lines run back hundreds of kilometres over wrecked railways, and its armies stop to wait for them', [su]);
+}
+/** The Vistula: Poland west of longitude 22.5 east (Warsaw, Łódź, Kraków and the land beyond), which Germany held from 1939. */
+const VISTULA_LINE = PROVINCES.filter((p) => p.owner === 'Poland' && p.centre[0] < 22.5).map((p) => p.id);
+
+/**
+ * The Volkssturm (1.11). By a decree of 25 September 1944, as the Allies reached Germany's borders,
+ * every man from 16 to 60 not already serving was called into a home guard: old men and boys
+ * with rifles and anti-tank rockets, who dug in round their own towns. Once enemies stand on
+ * Germany's own soil, a fascist Germany raises VOLKSSTURM.batch weak divisions every
+ * VOLKSSTURM.every days in the threatened provinces of its homeland, up to VOLKSSTURM.max in all.
+ * They cost no manpower or equipment from the army's pools. (Before 1.11 the enemy walked
+ * through the empty provinces behind the front unopposed.)
+ */
+export const VOLKSSTURM = { from: '1943-01-01', every: 15, batch: 4, max: 48, strength: 40 };
+const GERMAN_HOME = PROVINCES.filter((p) => p.owner === 'Germany' && !OUTPOST[p.id]).map((p) => p.id);
+export function volkssturm(d: DipDraft): void {
+  const de = 'Germany';
+  const s = d.story;
+  if ((s.volkssturm ?? 0) >= VOLKSSTURM.max || d.day < dayOf(d.startDate, VOLKSSTURM.from) || !alive(d, de) || governmentOf(d, de) !== 'fascist') return;
+  const enemy = (c: string) => c !== de && fighting(d, de, c);
+  if (!GERMAN_HOME.some((p) => enemy(d.controller[p]))) return;
+  const first = s.volkssturm === undefined;
+  if (!first && d.day % VOLKSSTURM.every) return;
+  // The threatened provinces: German-held home provinces next to the enemy, the emptiest first.
+  const count = (p: number) => d.units.filter((u) => u.at === p && u.owner === de).length;
+  const threatened = GERMAN_HOME.filter((p) => d.controller[p] === de && PROVINCES[p].neighbours.some((n) => enemy(d.controller[n]))).sort((a, b) => count(a) - count(b) || a - b);
+  if (!threatened.length) return;
+  const n = Math.min(VOLKSSTURM.batch, VOLKSSTURM.max - (s.volkssturm ?? 0));
+  for (let i = 0; i < n; i++) {
+    d.units.push({ id: d.nextUnitId++, owner: de, type: 'infantry', at: threatened[i % threatened.length], strength: VOLKSSTURM.strength, organisation: 50, path: [], progress: 0, dugIn: 10, supply: 1 });
+  }
+  s.volkssturm = (s.volkssturm ?? 0) + n;
+  if (first) note(d, 'government', 'With enemy armies on German soil, every man from 16 to 60 not already in the army is called up into the Volkssturm, a home guard of old men and boys', [de]);
+}
+
+/**
  * Greece, April 1941. The German armour came round through Yugoslavia behind the Greek armies in
  * Epirus and Macedonia, which surrendered on 20 to 23 April; the King and the government left
  * Athens for Crete and then Egypt, and the British sailed away. An AI Greece at war with Germany
@@ -884,15 +939,20 @@ function greeceGivesUp(d: DipDraft): void {
 }
 
 /** Italy dismisses Mussolini, and six weeks later changes sides (see ITALY_FALL). */
-function italyChangesSides(d: DipDraft): void {
+export function italyChangesSides(d: DipDraft): void {
   const s = d.story;
   const it = 'Italy';
   if (d.player === it || !alive(d, it) || d.day < dayOf(d.startDate, ITALY_FALL.from) || s.fired.includes('italy-armistice')) return;
   if (!s.fired.includes('italy-fall')) {
-    if (governmentOf(d, it) !== 'fascist' || !fighting(d, it, 'United Kingdom')) return;
+    if (!fighting(d, it, 'United Kingdom')) return;
+    // A fascist government that has already fallen in a crisis (economy.ts) is Mussolini's fall come
+    // early: the King's emergency government looks for a way out in the same way. (Before 1.11 Italy
+    // then never changed sides, and was conquered instead, in about one run in six.)
+    const fellAlready = governmentOf(d, it) !== 'fascist' && COUNTRIES.find((c) => c.name === it)?.government === 'fascist' && (d.economies[it]?.governmentsFallen ?? 0) > 0;
+    if (governmentOf(d, it) !== 'fascist' && !fellAlready) return;
     const invaded = withParts(ITALY_EUROPE).some((p) => d.controller[p] !== it && fighting(d, it, d.controller[p]));
     const libya = [P('Tripolitania'), P('Cyrenaica')].every((p) => d.controller[p] !== it) && (d.economies[it]?.warSupport ?? 50) < ITALY_FALL.warSupport;
-    if (!invaded && !libya) return;
+    if (!invaded && !libya && !fellAlready) return;
     s.fired = [...s.fired, 'italy-fall'];
     const e = d.economies[it];
     if (e) {
@@ -900,7 +960,9 @@ function italyChangesSides(d: DipDraft): void {
       e.warSupport = Math.min(e.warSupport, 20);
     }
     effect(d, { id: 'italy-fall', country: it, until: d.day + ITALY_FALL.days, attack: 0.8, defence: 0.8, why: 'Mussolini has fallen and the new government is looking for a way out of the war' });
-    note(d, 'government', 'The King of Italy dismisses Mussolini and has him arrested. Marshal Badoglio forms a government and says the war goes on', [it]);
+    if (fellAlready) note(d, 'government', "Italy's new government has Mussolini arrested and says the war goes on, while it secretly seeks terms from the Allies", [it]);
+    else note(d, 'government', 'The King of Italy dismisses Mussolini and has him arrested. Marshal Badoglio forms a government and says the war goes on', [it]);
+    alaric(d);
     return;
   }
   if (s.effects.some((x) => x.id === 'italy-fall' && x.country === it && x.until >= d.day)) return;
@@ -944,6 +1006,59 @@ function italyChangesSides(d: DipDraft): void {
     const [a, b] = key.split('|');
     if ((a === it || b === it) && !key.split('|').includes(de)) endWar(d, a, b, 'white');
   }
+  coBelligerents(d);
+}
+
+/**
+ * Operation Alaric (1.11). As soon as Mussolini fell, Germany sent divisions over the Brenner and
+ * the passes from France "to help its ally", ready to take Italy over if it gave up: about 16
+ * divisions stood in Italy by the armistice, under Rommel in the north and Kesselring in the
+ * south. An AI Germany sends ITALY_FALL.alaric divisions from its rear (none from a front line)
+ * to the Italian mainland: to the south first, where the Allies are, then the north. Without them
+ * nobody held Italy after the armistice, and the Allies and the Italian army walked through it
+ * into Austria and Bavaria by the end of 1943.
+ */
+function alaric(d: DipDraft): void {
+  const de = 'Germany';
+  const it = 'Italy';
+  if (d.player === de || !alive(d, de) || governmentOf(d, de) !== 'fascist' || !allied(d.diplomacy, de, it)) return;
+  const enemies = new Set(d.wars.filter((k) => k.split('|').includes(de)).map((k) => k.split('|').find((x) => x !== de)!));
+  const atFront = (p: number) => PROVINCES[p].neighbours.some((n) => enemies.has(d.controller[n]));
+  const italy = withParts(ITALY_EUROPE.filter((n) => n !== 'Sardinia' && n !== 'Sicily')).filter((p) => d.controller[p] === it);
+  if (!italy.length) return;
+  // Nearest the enemy first: the provinces next to Allied-held land, then the rest from south to north.
+  const order = [...italy].sort((a, b) => Number(atFront(b)) - Number(atFront(a)) || PROVINCES[a].centre[1] - PROVINCES[b].centre[1] || a - b);
+  const going = d.units
+    .filter((u) => u.owner === de && !u.path.length && !u.sea && !u.landing && !u.drop && u.organisation >= 50 && d.controller[u.at] === de && !atFront(u.at))
+    .sort((a, b) => Number(PROVINCES[b.at].owner === de) - Number(PROVINCES[a.at].owner === de) || b.organisation - a.organisation || a.id - b.id)
+    .slice(0, ITALY_FALL.alaric);
+  going.forEach((u, i) => {
+    u.at = order[i % Math.min(order.length, Math.ceil(ITALY_FALL.alaric / 2))];
+    u.path = [];
+    u.progress = 0;
+    u.dugIn = 0;
+    u.via = undefined;
+  });
+  if (going.length) note(d, 'war', `${going.length} German divisions cross the Alps into Italy, to help their ally and to take the country over if it gives up`, [de, it]);
+}
+
+/**
+ * The Italian Co-Belligerent Army (1.11). The Italian divisions the Germans did not disarm mostly
+ * melted away: their men went home. The King's government kept about half a dozen division-sized
+ * combat groups, which fought in Italy beside the Allies. An AI Italy keeps the
+ * CO_BELLIGERENT_ARMY divisions nearest the Allied armies and loses the rest. (Before 1.11 it kept
+ * 30 or more, which marched up an empty Italy into Austria and Bavaria by the end of 1943.)
+ */
+function coBelligerents(d: DipDraft): void {
+  const it = 'Italy';
+  if (d.player === it) return;
+  const allied = d.units.filter((u) => u.owner !== it && fighting(d, u.owner, 'Germany')).map((u) => u.at);
+  const nearest = (p: number) => allied.reduce((a, q) => Math.min(a, distanceKm(PROVINCES[p].centre, PROVINCES[q].centre)), Infinity);
+  const mine = d.units.filter((u) => u.owner === it).map((u) => ({ u, far: nearest(u.at) })).sort((a, b) => a.far - b.far || a.u.id - b.u.id);
+  if (mine.length <= CO_BELLIGERENT_ARMY) return;
+  const gone = new Set(mine.slice(CO_BELLIGERENT_ARMY).map((x) => x.u.id));
+  d.units = d.units.filter((u) => !gone.has(u.id));
+  note(d, 'info', `${gone.size} Italian divisions break up and their men go home; ${CO_BELLIGERENT_ARMY} fight on beside the Allies`, [it]);
 }
 
 /**

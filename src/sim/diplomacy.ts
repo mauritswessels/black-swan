@@ -1266,6 +1266,23 @@ export function fightsOn(d: Pick<DipDraft, 'units' | 'controller' | 'owner' | 'd
   return d.units.some((u) => home.has(u.at) && friends.has(u.owner) && isMajor(u.owner) && alive(d, u.owner) && d.wars.some((k) => k.split('|').includes(u.owner) && k.split('|').some((x) => x !== u.owner && fighting(d, name, x))));
 }
 
+/**
+ * Unconditional surrender (1.11). At Casablanca, in January 1943, Roosevelt and Churchill said
+ * they would accept nothing less from Germany, and its leaders, with nothing to bargain for, fought
+ * on until Berlin itself had fallen and nearly all of Germany was occupied: the surrender came on
+ * 8 May 1945, a week after Hitler's death. In Story mode a fascist Germany at war with Britain or
+ * America after that date gives up only once its enemies hold `share` (75%) of the victory
+ * points of its own land of 1936 with Berlin among them, or LAST_STAND_SHARE without; the land it
+ * conquered and annexed does not count. (Before 1.11 it gave up at 40% the day Berlin fell, or
+ * when it had lost the countries it had annexed with hardly an enemy soldier in Germany itself,
+ * often with 250 divisions still in the field, and the war ended in the autumn of 1944.)
+ */
+export const UNCONDITIONAL = { from: '1943-01-24', country: 'Germany', share: 0.75 };
+const UNCONDITIONAL_DAY = (startDate: string): number => Math.round((Date.parse(`${UNCONDITIONAL.from}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86400000);
+export function fightsToTheEnd(d: Pick<DipDraft, 'mode' | 'day' | 'startDate' | 'wars' | 'economies'>, name: string): boolean {
+  return d.mode === 'story' && name === UNCONDITIONAL.country && d.day >= UNCONDITIONAL_DAY(d.startDate) && governmentOf(d, name) === 'fascist' && ['United Kingdom', 'United States'].some((x) => fighting(d, name, x));
+}
+
 /** In deciding when a country surrenders, land it has annexed since 1936 counts for this share of its victory points. */
 export const ANNEXED_WEIGHT = 0.25;
 
@@ -1288,10 +1305,12 @@ export function surrenders(d: DipDraft): void {
     let total = 0;
     let capitalLost = false;
     const held = new Map<string, number>();
+    // Fighting to the end (UNCONDITIONAL), only its own land of 1936 counts.
+    const toTheEnd = fightsToTheEnd(d, loser);
     for (const p of PROVINCES) {
       if (d.owner[p.id] !== loser) continue;
       // Land annexed since 1936 counts for a quarter: losing it does not break a nation's will to fight.
-      const vp = p.victoryPoints * (p.owner === loser ? 1 : ANNEXED_WEIGHT);
+      const vp = p.victoryPoints * (p.owner === loser ? 1 : toTheEnd ? 0 : ANNEXED_WEIGHT);
       total += vp;
       const holder = d.controller[p.id];
       if (!fighting(d, loser, holder)) continue;
@@ -1304,7 +1323,8 @@ export function surrenders(d: DipDraft): void {
     const chinaStand = byJapan && loser === 'China';
     // The Communists fought on in the hills behind the Japanese lines for as long as China did.
     if (byJapan && loser === 'Chinese Communists' && alive(d, 'China')) continue;
-    if (!total || lost / total < (chinaStand ? CHINA_STAND_SHARE : lastStand ? LAST_STAND_SHARE : capitalLost ? noCapitalShare(loser, total) : SURRENDER_SHARE)) continue;
+    const needed = chinaStand ? CHINA_STAND_SHARE : lastStand ? LAST_STAND_SHARE : toTheEnd ? (capitalLost ? UNCONDITIONAL.share : LAST_STAND_SHARE) : capitalLost ? noCapitalShare(loser, total) : SURRENDER_SHARE;
+    if (!total || lost / total < needed) continue;
     if (fightsOn(d, loser)) continue;
     // A government that has already deposed its dictator is negotiating an armistice instead (story.ts).
     if (d.story.effects.some((x) => x.id === 'italy-fall' && x.country === loser && x.until >= d.day)) continue;

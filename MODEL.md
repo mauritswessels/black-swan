@@ -677,7 +677,7 @@ Britain is already at war with the invader, the victim joins Britain (and France
 fighting) in an alliance.
 
 **Italy changes sides.** From 25 July 1943 an AI Italy whose fascist government is at war with
-Britain loses Mussolini once an enemy stands on Italian soil in Europe, or once Libya is lost
+Britain (or whose fascist government has already fallen in a stability crisis, since 1.11) loses Mussolini once an enemy stands on Italian soil in Europe, or once Libya is lost
 and war support is under 35. The new government is authoritarian, war support drops to 20, and
 for 45 days the army fights at x 0.8 and the country does not surrender. Then it signs an
 armistice: peace with every enemy, an alliance with Britain, and the end of its alliance with
@@ -687,8 +687,30 @@ not next to Allied troops or Allied land (northern and central Italy, Albania an
 zones in the Balkans), disarms the Italian divisions there, and declares war. Only the south,
 where the Allies have landed, stays Italian. After the armistice Italy fights on like a small
 country (see Surrender), and an AI Italy keeps at most 8 divisions (the Co-Belligerent Army,
-about six division-sized combat groups). Before 1.6 the Italian army stayed whole, raised 100
-more divisions within months and marched into Austria.
+about six division-sized combat groups), the ones nearest the Allied troops fighting Germany.
+Before 1.6 the Italian army stayed whole, raised 100 more divisions within months and marched
+into Austria.
+
+**Germany holds Italy** (1.11). The day Mussolini falls, an AI Germany allied with Italy sends
+up to 16 divisions from its rear (not at a front, organisation 50 or more) into Italy
+(Operation Alaric), and from then on its army AI keeps a guard in Italy: up to 16 divisions,
+or 8% of the army if less, standing in the Italian mainland provinces it holds. Before 1.11
+nobody held Italy after the armistice and the Allies walked up the peninsula into Austria.
+
+**The Atlantic Wall** (1.11). From 23 March 1942 (Hitler's directive) an AI Germany at war with
+Britain or America keeps 6% of its divisions on the coast it holds from Holland to Provence;
+from 3 November 1943 (Directive 51, the West before the East) 15%. Before 1.11 Germany had 0 to
+4 divisions in France in 1944 and the landings met nobody.
+
+**The Vistula halt** (1.11). From July 1943, the first time an AI Soviet Union at war with
+Germany reaches the Vistula (Polish land west of 22.5 degrees east), its divisions attack at
+x 0.65 for 165 days: the summer offensive of 1944 outran its supply on the Vistula and the
+next great push started only in January 1945.
+
+**The Volkssturm** (1.11). From 1943, once an enemy holds any of Germany's own land of 1936, a
+fascist Germany raises 4 weak infantry divisions (strength 40, dug in) every 15 days in its
+threatened home provinces, emptiest first, up to 48 in all. From the same moment its army AI keeps 10 divisions in Berlin
+(a guard post, see the army AI). Königsberg, Breslau, Budapest and Berlin are fortresses.
 
 **Total war.** On 18 February 1943 (Goebbels' speech after Stalingrad) a fascist Germany at war
 with the Soviet Union calls up 1,000,000 more men, who report over the following months like any
@@ -758,7 +780,11 @@ same enemy has divisions on its soil (Norway in 1940); in Story mode, a governme
 an armistice does not surrender (Italy, 1943); and in Story mode the Soviet Union, fighting a
 fascist Germany, gives up only when the enemy holds 85% of its victory points, capital or not
 (the government was ready to fight on from Kuibyshev): Moscow, Leningrad, Kiev, Minsk,
-Stalingrad, Baku and most of the land between them. It was 75% before 1.6.
+Stalingrad, Baku and most of the land between them. It was 75% before 1.6. Since 1.11 a
+fascist Germany at war with Britain or America after 24 January 1943 (unconditional surrender,
+Casablanca) gives up only when the enemy holds 75% of the victory points of its own land of 1936
+with Berlin among them, or 85% without; land it annexed counts for nothing. Before 1.11 it
+surrendered the day Berlin fell, often with 250 divisions in the field.
 
 In Story mode no AI country makes a negotiated peace with a fascist Germany or Italy (or their
 allies beside them): the real war in Europe ended only in surrender, an armistice or a change
@@ -806,8 +832,10 @@ destroyed. Ships are not repaired; new ones come from the ship lines.
     sunk     = raiders / (raiders + 2 x escorts + 6), at most 70%
                90% if the enemy controls the zone outright
 
-The shares multiply along the route. Escorts sink raiders: submarines lost a day = 0.4% x
-enemy escort strength x luck.
+The shares multiply along the route. Escorts sink raiders: submarines lost a day = 0.15% x
+enemy escort strength x luck (0.4% before 1.11, when the U-boats were gone by the end of 1940).
+In Story mode, from April 1943 (radar, escort carriers, long-range aircraft and broken codes)
+British, American and Canadian escorts and hunters count three times.
 
     imports lost = share sunk x share of the country's imports that go by sea
 
@@ -985,8 +1013,11 @@ until the reserve is full. It is not kept while the main front itself runs acros
 landing behind the lines) is met first, before the small fronts, with twice the enemy divisions
 there plus two, and that front may also take the home reserve. Before 1.6 Germany had 2 of its
 300 divisions inside Germany in 1943, and a British landing in Jutland walked into Berlin. A front overseas gets what its
-operation calls for (see Story mode), or at most an eighth of the army, and nothing once its
-expedition has been called home.
+operation calls for (see Story mode), or at most an eighth of the army (a twentieth for Germany
+since 1.11: Rommel had about 3 German divisions in Africa), and nothing once its
+expedition has been called home. Guard posts (the Atlantic Wall, Italy and Berlin, see Story mode) are
+filled before the fronts share out the army: the divisions they need come out of what the
+fronts would get, and spare divisions go to a post that is short.
 
 **Offensives.** When the divisions on a front outnumber the enemy's by 1.2 to 1 or more, the
 whole front attacks: it needs only 0.7 of the usual edge and keeps a smaller guard. Below 0.6

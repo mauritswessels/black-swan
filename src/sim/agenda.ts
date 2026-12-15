@@ -29,6 +29,7 @@ import { monthEnds } from './economy';
 import { beyond, PROVINCES } from './map';
 import type { Demand, Government, Order, World } from './types';
 import { warKey } from './war';
+import { isHuman } from './players';
 
 type Act =
   | { do: 'event'; tension: number; relations?: [string, string, number][]; cause?: { by: string; on: string; days: number; why: string } }
@@ -344,7 +345,7 @@ export function aimStatus(w: World, aim: Aim): { state: 'done' | 'dropped' | 'ea
   if (mark === 'done' || mark === 'dropped') return { state: mark };
   if (w.day < aimDay(w, aim)) return { state: 'early' };
   if (typeof mark === 'number' && mark > w.day) return { state: 'waiting', why: 'it looked recently and will look again' };
-  if (aim.country === w.player) return { state: 'waiting', why: 'this is your country: the choice is yours' };
+  if (isHuman(w, aim.country)) return { state: 'waiting', why: 'this is your country: the choice is yours' };
   if (!alive(w, aim.country)) return { state: 'dropped' };
   if (governmentOf(w, aim.country) !== aim.regime) return { state: 'dropped' };
   if (aim.act.do === 'award') {
@@ -376,7 +377,7 @@ function aimStatusDropped(d: DipDraft, aim: Aim): boolean {
 export function carryOutAim(d: DipDraft, id: string, go: boolean): void {
   const aim = AIM_BY_ID.get(id);
   const dip = d.diplomacy;
-  if (!aim || dip.agenda[id] === 'done' || dip.agenda[id] === 'dropped' || aim.country === d.player) return;
+  if (!aim || dip.agenda[id] === 'done' || dip.agenda[id] === 'dropped' || isHuman(d, aim.country)) return;
   if (!go) {
     dip.agenda[id] = d.day - aimDay(d, aim) > GIVE_UP_DAYS || aimStatusDropped(d, aim) ? 'dropped' : d.day + RETRY_DAYS;
     return;
@@ -425,7 +426,7 @@ export function carryOutAim(d: DipDraft, id: string, go: boolean): void {
     }
     case 'pact': {
       const words = act.kind === 'alliance' ? 'an alliance' : 'a non-aggression pact';
-      if (act.with === d.player) {
+      if (isHuman(d, act.with)) {
         dip.agenda[id] = d.day + 30;
         ask(d, {
           country: act.with, kind: 'proposal', from: aim.country, pact: act.kind, aim: id, title: `${aim.country} proposes ${words}`,
@@ -453,7 +454,7 @@ export function plannedWars(w: World): [string, string][] {
   const out: [string, string][] = [];
   for (const aim of AGENDA) {
     // Not the border wars for a few provinces: those are fought with whatever stands near.
-    if (aim.act.do !== 'war' || aim.country === w.player || aim.act.limited) continue;
+    if (aim.act.do !== 'war' || isHuman(w, aim.country) || aim.act.limited) continue;
     const mark = w.diplomacy.agenda[aim.id];
     if (mark === 'done' || mark === 'dropped') continue;
     const left = aimDay(w, aim) - w.day;
@@ -496,7 +497,7 @@ export function aiDiplomacyOrders(w: World): Order[] {
     const s = aimStatus(w, aim);
     if (s.state === 'ready') orders.push({ type: 'aim', id: aim.id, go: true });
     else if (s.state === 'dropped' && w.diplomacy.agenda[aim.id] !== 'dropped') orders.push({ type: 'aim', id: aim.id, go: false });
-    else if (s.state === 'waiting' && aim.country !== w.player && !(typeof w.diplomacy.agenda[aim.id] === 'number' && (w.diplomacy.agenda[aim.id] as number) > w.day)) orders.push({ type: 'aim', id: aim.id, go: false });
+    else if (s.state === 'waiting' && !isHuman(w, aim.country) && !(typeof w.diplomacy.agenda[aim.id] === 'number' && (w.diplomacy.agenda[aim.id] as number) > w.day)) orders.push({ type: 'aim', id: aim.id, go: false });
   }
   if (!monthEnds(w.startDate, w.day - 1)) return orders;
   const dip = w.diplomacy;
@@ -505,7 +506,7 @@ export function aiDiplomacyOrders(w: World): Order[] {
   const aggressors = COUNTRIES.map((c) => c.name).filter((a) => alive(w, a) && (dip.aggression[a] ?? 0) >= (dip.tension >= CONTAIN_TENSION ? 1 : CONTAIN_AGGRESSION));
   for (const c of COUNTRIES) {
     // Not a neutral America (1.9): the Neutrality Acts forbade such promises.
-    if (!c.major || c.name === w.player || !alive(w, c.name) || governmentOf(w, c.name) !== 'democracy' || neutralAmerica(w, c.name) !== null) continue;
+    if (!c.major || isHuman(w, c.name) || !alive(w, c.name) || governmentOf(w, c.name) !== 'democracy' || neutralAmerica(w, c.name) !== null) continue;
     const busy = w.wars.some((k) => k.split('|').includes(c.name) && k.split('|').some((x) => x !== c.name && isMajor(x)));
     if (busy) continue;
     for (const a of aggressors) {
@@ -520,12 +521,12 @@ export function aiDiplomacyOrders(w: World): Order[] {
   // 3. Peace.
   for (const c of COUNTRIES) {
     const me = c.name;
-    if (me === w.player || !alive(w, me)) continue;
+    if (isHuman(w, me) || !alive(w, me)) continue;
     for (const key of w.wars) {
       const [a, b] = key.split('|');
       if (a !== me && b !== me) continue;
       const other = a === me ? b : a;
-      if (other !== w.player && toTheEnd(w, me, other)) continue;
+      if (!isHuman(w, other) && toTheEnd(w, me, other)) continue;
       if ((dip.rebuffs[`${me}>${other}:peace`] ?? 0) > w.day) continue;
       const aim = dip.aims[key];
       const { score } = warScore(w, me, other);
@@ -536,7 +537,7 @@ export function aiDiplomacyOrders(w: World): Order[] {
       let terms: 'white' | 'asHeld' | null = null;
       if (aim && aim.by === me && aim.provinces.every((p) => w.controller[p] === me)) terms = 'asHeld';
       else if (aim && aim.by === me && months >= 9 && score < 15) terms = 'white';
-      else if (score <= -25 && !(friend && score > -40)) terms = other === w.player || peaceAnswer(w, me, other, 'white').yes ? 'white' : 'asHeld';
+      else if (score <= -25 && !(friend && score > -40)) terms = isHuman(w, other) || peaceAnswer(w, me, other, 'white').yes ? 'white' : 'asHeld';
       else if (owedBy(dip, me, other)) terms = null; // not while a country it promised to defend is occupied
       else if (months >= 12 && (w.economies[me]?.warSupport ?? 50) < 25) terms = 'white'; // the people have had enough
       else if (!promised && months >= 18 && Math.abs(score) <= 10 && !(isMajor(me) && isMajor(other))) terms = 'white';

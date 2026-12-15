@@ -50,7 +50,7 @@ describe('chapters', () => {
     expect(CHAPTERS[0].from).toBe('1936-01-01');
     expect(CHAPTERS[CHAPTERS.length - 1].to).toBe('1945-05-08');
     for (let i = 1; i < CHAPTERS.length; i++) expect(dayOf('1936-01-01', CHAPTERS[i].from)).toBe(dayOf('1936-01-01', CHAPTERS[i - 1].to) + 1);
-    const w = newWorld('story', 'chapters', '1936-01-01', 'France');
+    const w = newWorld('story', 'chapters', '1936-01-01', ['France']);
     for (const ch of CHAPTERS)
       for (const name of ['United Kingdom', 'France', 'Germany', 'Italy', 'Soviet Union', 'Poland', 'United States']) {
         expect(ch.objectives[name].length, `${ch.id} ${name}`).toBeGreaterThanOrEqual(2);
@@ -92,7 +92,7 @@ describe('the army effects of the story', () => {
 
 describe('story decisions', () => {
   it('France can march into the Rhineland: Germany backs down and its whole timetable slips', () => {
-    let w = until(newWorld('story', 'rhineland', '1936-01-01', 'France'), '1936-03-08');
+    let w = until(newWorld('story', 'rhineland', '1936-01-01', ['France']), '1936-03-08');
     const d = w.diplomacy.decisions.find((x) => x.event === 'rhineland-france')!;
     expect(d).toBeTruthy();
     expect(d.options[d.fallback].label).toMatch(/Protest/);
@@ -108,7 +108,7 @@ describe('story decisions', () => {
 
   it('Spain is decided by who sends help: without Germany, the Republic survives', () => {
     const stayOut = (w: World): Order[] => w.diplomacy.decisions.map((d) => ({ type: 'decide', by: 'Germany', id: d.id, option: d.event === 'spain-aid' ? 1 : d.fallback }) as Order);
-    let w = until(newWorld('story', 'spain', '1936-01-01', 'Germany'), '1936-08-10', stayOut);
+    let w = until(newWorld('story', 'spain', '1936-01-01', ['Germany']), '1936-08-10', stayOut);
     expect(w.story.spain).toEqual({ state: 'war', balance: 0 });
     expect(w.story.fired).toContain('spain-aid');
     w = until(w, '1939-04-03', stayOut);
@@ -240,8 +240,8 @@ describe('the September 1939 start', () => {
   let uk: World;
   let germany: World;
   beforeAll(() => {
-    uk = newGame({ mode: 'story', start: '1939', player: 'United Kingdom', seed: 'a' });
-    germany = newGame({ mode: 'story', start: '1939', player: 'Germany', seed: 'b' });
+    uk = newGame({ mode: 'story', start: '1939', players: ['United Kingdom'], seed: 'a' });
+    germany = newGame({ mode: 'story', start: '1939', players: ['Germany'], seed: 'b' });
   }, 120000);
 
   it('is the same world every time, whoever you lead: the one the AI built from 1936', () => {
@@ -281,7 +281,7 @@ describe('the September 1939 start', () => {
   });
 
   it('the phoney war: an AI France and Britain wait behind their border until Germany attacks in the West', () => {
-    let w = newGame({ mode: 'story', start: '1939', player: null, seed: 'phoney' });
+    let w = newGame({ mode: 'story', start: '1939', players: [], seed: 'phoney' });
     const end = dayOf(w.startDate, '1940-01-15');
     while (w.day < end) w = advance(w);
     expect(w.capitulated).toContain('Poland');
@@ -331,7 +331,7 @@ describe('the September 1939 start', () => {
 });
 
 describe('free-for-all', () => {
-  const start = () => newGame({ mode: 'freeForAll', start: '1936', player: 'France', seed: 'ffa-1' });
+  const start = () => newGame({ mode: 'freeForAll', start: '1936', players: ['France'], seed: 'ffa-1' });
 
   it('tears up every treaty and the timetable of history', () => {
     const w = start();

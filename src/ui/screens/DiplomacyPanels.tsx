@@ -235,7 +235,8 @@ export function DiplomacyPanel({ w, me }: { w: World; me: string }) {
       </ul>
       <h3>Recent diplomatic news</h3>
       <ul className="sb-causes">
-        {[...dip.log]
+        {dip.log
+          .filter((e) => !e.to || e.to === me)
           .reverse()
           .slice(0, 8)
           .map((e) => (

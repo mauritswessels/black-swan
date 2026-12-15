@@ -24,6 +24,7 @@ import { DECLARATION_COST } from './economy';
 import { afar, EUROPE_SIZE, EUROPEAN, OUTPOST, partsOf, PROVINCES } from './map';
 import type { Decision, Demand, DipEvent, Diplomacy, Economy, Government, Mode, Order, Pact, PactKind, PeaceTerms, StoryState, Ultimatum, Unit, UnitType, World } from './types';
 import { warKey } from './war';
+import { isHuman } from './players';
 
 export type DiplomacyOrder = Extract<Order, { type: 'declareWar' | 'makePeace' | 'offerPeace' | 'propose' | 'guarantee' | 'endPact' | 'justify' | 'ultimatum' | 'mission' | 'callAlly' | 'decide' | 'settle' }>;
 const DIPLOMACY_ORDERS = new Set(['declareWar', 'makePeace', 'offerPeace', 'propose', 'guarantee', 'endPact', 'justify', 'ultimatum', 'mission', 'callAlly', 'decide', 'settle']);
@@ -34,7 +35,7 @@ export interface DipDraft {
   day: number;
   startDate: string;
   mode: Mode;
-  player: string | null;
+  players: string[];
   units: Unit[];
   nextUnitId: number;
   controller: string[];
@@ -55,7 +56,7 @@ export const setEventHook = (hook: typeof eventHook): void => {
   eventHook = hook;
 };
 
-type View = Pick<World, 'units' | 'controller' | 'owner' | 'wars' | 'capitulated' | 'asleep' | 'economies' | 'diplomacy' | 'day' | 'mode' | 'player'> & { declaredBy: Record<string, string> };
+type View = Pick<World, 'units' | 'controller' | 'owner' | 'wars' | 'capitulated' | 'asleep' | 'economies' | 'diplomacy' | 'day' | 'mode' | 'players'> & { declaredBy: Record<string, string> };
 
 // ---------- the numbers ----------
 
@@ -104,7 +105,7 @@ export const JUSTIFY_DAYS: Record<Government, number> = { democracy: 120, author
 /** A built case lasts a year. A truce after a peace lasts half a year. */
 export const CAUSE_DAYS = 365;
 export const TRUCE_DAYS = 180;
-/** How long the player has to answer a decision. */
+/** How long a player has to answer a decision. */
 export const DECISION_DAYS = 7;
 /** A proposal that was refused cannot be made again for this long. */
 export const REBUFF_DAYS = 90;
@@ -564,8 +565,9 @@ export function sentence(text: string): string {
   return t[0].toUpperCase() + t.slice(1);
 }
 
-export function note(d: DipDraft, kind: DipEvent['kind'], text: string, countries: string[]): void {
-  d.diplomacy.log.push({ id: d.diplomacy.nextId++, day: d.day, kind, text: sentence(text), countries });
+/** Write a line of diplomatic news. `to`: a line for one player's eyes only (an answer to that player's own offer). */
+export function note(d: DipDraft, kind: DipEvent['kind'], text: string, countries: string[], to?: string): void {
+  d.diplomacy.log.push({ id: d.diplomacy.nextId++, day: d.day, kind, text: sentence(text), countries, ...(to ? { to } : {}) });
   if (d.diplomacy.log.length > 80) d.diplomacy.log = d.diplomacy.log.slice(-80);
 }
 export const raiseTension = (d: DipDraft, by: number): void => {
@@ -685,11 +687,11 @@ export function startWar(d: DipDraft, by: string, on: string, kind: 'attack' | '
     }
     // Already fighting one great power, and this would add a second, separate one (Britain and the Soviet
     // Union over Poland in 1939): nobody expects the promise to stretch that far.
-    const waiting = protector === d.player ? dip.decisions.filter((x) => x.kind === 'honour' && x.country === protector && isMajor(x.from)).map((x) => x.from) : [];
+    const waiting = isHuman(d, protector) ? dip.decisions.filter((x) => x.kind === 'honour' && x.country === protector && isMajor(x.from)).map((x) => x.from) : [];
     const busy = [...new Set([...enemies(d, protector).filter(isMajor), ...waiting])];
     const sameWar = busy.some((x) => allied(dip, x, by));
     const stretched = busy.length > 0 && isMajor(by) && !sameWar;
-    if (protector === d.player) {
+    if (isHuman(d, protector)) {
       ask(d, {
         country: protector, kind: 'honour', from: by, about: on, title: `${by} has attacked ${on}`, excused: stretched,
         text: stretched
@@ -720,14 +722,14 @@ export function startWar(d: DipDraft, by: string, on: string, kind: 'attack' | '
   for (const power of isMajor(on) ? NAMES : []) {
     if (!isMajor(power) || power === on || power === by || !alive(d, power) || !fighting(d, power, by) || fighting(d, power, on) || allied(dip, power, on)) continue;
     if (alliesOf(dip, power).some((x) => fighting(d, x, on)) || alliesOf(dip, on).some((x) => fighting(d, x, power))) continue;
-    const asked = power === d.player ? power : on === d.player ? on : null;
+    const asked = isHuman(d, power) ? power : isHuman(d, on) ? on : null;
     if (!asked) {
       addPact(d, 'alliance', power, on);
       note(d, 'pact', `${on} and ${power} become allies against ${by}`, [on, power, by]);
       continue;
     }
     const from = asked === power ? on : power;
-    if (dip.decisions.some((x) => x.kind === 'proposal' && x.from === from && x.pact === 'alliance')) continue;
+    if (dip.decisions.some((x) => x.kind === 'proposal' && x.country === asked && x.from === from && x.pact === 'alliance')) continue;
     ask(d, {
       country: asked, kind: 'proposal', from, pact: 'alliance', title: `${from} proposes an alliance against ${by}`,
       text: `${by} has attacked ${on}. You and ${from} now have the same enemy, and ${from} proposes an alliance: your armies may use each other's land and ports, and neither makes peace lightly without the other.`,
@@ -914,7 +916,7 @@ function giveIn(d: DipDraft, u: Ultimatum): void {
   if (u.aim) dip.agenda[u.aim] = 'done';
 }
 
-/** Settle an ultimatum once every answer is in. Returns false while the player still has to answer. */
+/** Settle an ultimatum once every answer is in. Returns false while a player still has to answer. */
 function resolveUltimatum(d: DipDraft, u: Ultimatum, targetAnswer?: boolean): boolean {
   const dip = d.diplomacy;
   if (!dip.ultimatums.includes(u)) return true;
@@ -925,7 +927,7 @@ function resolveUltimatum(d: DipDraft, u: Ultimatum, targetAnswer?: boolean): bo
   if (Object.values(u.stances).some((s) => s === null)) return false;
   const firm = Object.keys(u.stances).filter((p) => u.stances[p]);
   let yields: boolean;
-  if (u.on === d.player) {
+  if (isHuman(d, u.on)) {
     if (targetAnswer === undefined) {
       if (!dip.decisions.some((x) => x.kind === 'ultimatum' && x.ultimatum === u.id)) {
         const backers = firm.length ? `${list(firm)} will fight beside you.` : Object.keys(u.stances).length ? `${list(Object.keys(u.stances))} will not fight for you.` : 'You stand alone.';
@@ -952,7 +954,7 @@ function resolveUltimatum(d: DipDraft, u: Ultimatum, targetAnswer?: boolean): bo
   dip.causes.push({ by: u.by, on: u.on, until: d.day + CAUSE_DAYS, why: `${u.on} refused an ultimatum` });
   dip.rebuffs[`${u.by}>${u.on}:ultimatum`] = d.day + REBUFF_DAYS;
   note(d, 'crisis', `${u.on} refuses the ultimatum from ${u.by}${firm.length ? `, backed by ${list(firm)}` : ''}`, [u.on, u.by, ...firm]);
-  if (u.by === d.player) return true;
+  if (isHuman(d, u.by)) return true;
   if (oddsAgainst(d, u.by, u.on, 1) >= u.warOdds) {
     startWar(d, u.by, u.on, 'attack');
     if (u.aim) dip.agenda[u.aim] = 'done';
@@ -975,7 +977,7 @@ export function sendUltimatum(d: DipDraft, by: string, on: string, demand: Deman
   for (const protector of protectorsOf(dip, on).sort()) {
     if (protector === by || !alive(d, protector) || allied(dip, protector, by)) continue;
     if (fighting(d, protector, by)) u.stances[protector] = true;
-    else if (protector === d.player) {
+    else if (isHuman(d, protector)) {
       u.stances[protector] = null;
       ask(d, {
         country: protector, kind: 'backing', from: by, about: on, ultimatum: u.id, title: `${by} threatens ${on}`,
@@ -1029,16 +1031,23 @@ function resolveDecision(d: DipDraft, x: Decision, option: number): void {
         dip.rebuffs[`${x.from}>${me}:${x.pact}`] = d.day + REBUFF_DAYS;
         shift(dip, x.from, me, -5);
         if (x.aim) dip.agenda[x.aim] = 'dropped';
+        if (isHuman(d, x.from)) note(d, 'info', `${me} declines ${x.pact === 'alliance' ? 'an alliance' : 'a non-aggression pact'}`, [me, x.from], x.from);
       }
       break;
     case 'peace':
       if (option === 0 && x.terms) endWar(d, x.from, me, x.terms);
-      else dip.rebuffs[`${x.from}>${me}:peace`] = d.day + REBUFF_DAYS;
+      else {
+        dip.rebuffs[`${x.from}>${me}:peace`] = d.day + REBUFF_DAYS;
+        if (isHuman(d, x.from)) note(d, 'info', `${me} refuses your offer of peace`, [me, x.from], x.from);
+      }
       break;
     case 'call':
       if (option === 0 && x.about && alive(d, x.about)) {
         startWar(d, me, x.about, 'honour', x.from);
-      } else shift(dip, x.from, me, -10);
+      } else {
+        shift(dip, x.from, me, -10);
+        if (isHuman(d, x.from)) note(d, 'info', `${me} will not join your war against ${x.about}`, [me, x.from, ...(x.about ? [x.about] : [])], x.from);
+      }
       break;
     case 'event':
       eventHook(d, x, option);
@@ -1058,8 +1067,8 @@ export function giveDiplomacyOrder(d: DipDraft, o: DiplomacyOrder): void {
       break;
     case 'offerPeace': {
       if (!fighting(d, o.by, o.to) || (dip.rebuffs[`${o.by}>${o.to}:peace`] ?? 0) > d.day) break;
-      if (o.to === d.player) {
-        if (dip.decisions.some((x) => x.kind === 'peace' && x.from === o.by)) break;
+      if (isHuman(d, o.to)) {
+        if (dip.decisions.some((x) => x.kind === 'peace' && x.country === o.to && x.from === o.by)) break;
         ask(d, {
           country: o.to, kind: 'peace', from: o.by, terms: o.terms, title: `${o.by} offers peace`,
           text: o.terms === 'white' ? `${o.by} offers to end the war with both sides going back to their own borders.` : `${o.by} offers to end the war with each side keeping the land it holds today.`,
@@ -1075,7 +1084,7 @@ export function giveDiplomacyOrder(d: DipDraft, o: DiplomacyOrder): void {
       if (answer.yes) endWar(d, o.by, o.to, o.terms);
       else {
         dip.rebuffs[`${o.by}>${o.to}:peace`] = d.day + REBUFF_DAYS;
-        if (o.by === d.player) note(d, 'info', `${o.to} refuses your offer of peace: ${answer.why}`, [o.to, o.by]);
+        if (isHuman(d, o.by)) note(d, 'info', `${o.to} refuses your offer of peace: ${answer.why}`, [o.to, o.by], o.by);
       }
       break;
     }
@@ -1084,8 +1093,8 @@ export function giveDiplomacyOrder(d: DipDraft, o: DiplomacyOrder): void {
       if (by === to || !alive(d, by) || !alive(d, to) || fighting(d, by, to) || hasPact(dip, pact, by, to) || allied(dip, by, to)) break;
       if ((dip.rebuffs[`${by}>${to}:${pact}`] ?? 0) > d.day) break;
       const words = pact === 'alliance' ? 'an alliance' : 'a non-aggression pact';
-      if (to === d.player) {
-        if (dip.decisions.some((x) => x.kind === 'proposal' && x.from === by && x.pact === pact)) break;
+      if (isHuman(d, to)) {
+        if (dip.decisions.some((x) => x.kind === 'proposal' && x.country === to && x.from === by && x.pact === pact)) break;
         ask(d, {
           country: to, kind: 'proposal', from: by, pact, title: `${by} proposes ${words}`,
           text: pact === 'alliance' ? `${by} proposes an alliance. Each of you promises to go to war if the other is attacked, and your armies may use each other's land.` : `${by} proposes a non-aggression pact: a promise not to attack each other. Breaking it later would cost the one who breaks it dearly in trust.`,
@@ -1097,13 +1106,13 @@ export function giveDiplomacyOrder(d: DipDraft, o: DiplomacyOrder): void {
         });
         break;
       }
-      const yes = o.agreed && by !== d.player ? true : pactAnswer(d, by, to, pact).yes;
+      const yes = o.agreed && !isHuman(d, by) ? true : pactAnswer(d, by, to, pact).yes;
       if (yes) {
         addPact(d, pact, by, to);
         note(d, 'pact', pact === 'alliance' ? `${by} and ${to} sign an alliance` : `${by} and ${to} sign a non-aggression pact`, [by, to]);
       } else {
         dip.rebuffs[`${by}>${to}:${pact}`] = d.day + REBUFF_DAYS;
-        if (by === d.player) note(d, 'info', `${to} declines ${words}`, [to, by]);
+        if (isHuman(d, by)) note(d, 'info', `${to} declines ${words}`, [to, by], by);
       }
       break;
     }
@@ -1131,8 +1140,8 @@ export function giveDiplomacyOrder(d: DipDraft, o: DiplomacyOrder): void {
       break;
     case 'ultimatum': {
       // A player may only demand a standing claim. The AI's historical agenda can name its own demand.
-      const demand = o.by === d.player || !o.demand ? claimOf(o.by, o.on)?.demand : o.demand;
-      if (!demand || (o.by === d.player && cannotUltimatum(d, o.by, o.on))) break;
+      const demand = isHuman(d, o.by) || !o.demand ? claimOf(o.by, o.on)?.demand : o.demand;
+      if (!demand || (isHuman(d, o.by) && cannotUltimatum(d, o.by, o.on))) break;
       sendUltimatum(d, o.by, o.on, demand, o.warOdds ?? 1, o.aim);
       break;
     }
@@ -1146,8 +1155,8 @@ export function giveDiplomacyOrder(d: DipDraft, o: DiplomacyOrder): void {
       const { by, ally, against } = o;
       if (!allied(dip, by, ally) || !fighting(d, by, against) || fighting(d, ally, against) || !alive(d, ally) || allied(dip, ally, against)) break;
       if ((dip.rebuffs[`${by}>${ally}:call:${against}`] ?? 0) > d.day) break;
-      if (ally === d.player) {
-        if (dip.decisions.some((x) => x.kind === 'call' && x.from === by && x.about === against)) break;
+      if (isHuman(d, ally)) {
+        if (dip.decisions.some((x) => x.kind === 'call' && x.country === ally && x.from === by && x.about === against)) break;
         ask(d, {
           country: ally, kind: 'call', from: by, about: against, title: `${by} asks you to join its war`,
           text: `Your ally ${by} is at war with ${against} and asks you to declare war too.`,
@@ -1162,7 +1171,7 @@ export function giveDiplomacyOrder(d: DipDraft, o: DiplomacyOrder): void {
       if (callAnswer(d, by, ally, against).yes) startWar(d, ally, against, 'honour', by);
       else {
         dip.rebuffs[`${by}>${ally}:call:${against}`] = d.day + REBUFF_DAYS;
-        if (by === d.player) note(d, 'info', `${ally} will not join your war against ${against}`, [ally, by, against]);
+        if (isHuman(d, by)) note(d, 'info', `${ally} will not join your war against ${against}`, [ally, by, against], by);
       }
       break;
     }

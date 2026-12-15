@@ -36,7 +36,7 @@ const friends = (w: World) => allianceMap(w.diplomacy);
 const pics = (w: World) => pictures(w, friends(w));
 
 /** France at war with Italy in 1936, with nothing else going on. */
-const atWar = (seed = 'stage-k3'): World => give(quiet(newWorld('freeForAll', seed, '1936-01-01', 'France')), { type: 'declareWar', by: 'France', on: 'Italy' });
+const atWar = (seed = 'stage-k3'): World => give(quiet(newWorld('freeForAll', seed, '1936-01-01', ['France'])), { type: 'declareWar', by: 'France', on: 'Italy' });
 /** Give France the Airborne forces research. */
 const withParas = (w: World): World => {
   const e = w.economies.France;
@@ -245,7 +245,7 @@ describe('joint attacks', () => {
   });
 
   it('only the player country can plan its own joint attack, and only with its own forces', () => {
-    const w = newWorld('freeForAll', 'k3-own', '1936-01-01', 'France');
+    const w = newWorld('freeForAll', 'k3-own', '1936-01-01', ['France']);
     const italian = w.units.find((u) => u.owner === 'Italy')!.id;
     const mine = w.units.find((u) => u.owner === 'France')!.id;
     expect(ownOrders(w, [{ type: 'strike', country: 'Italy', province: PROVENCE, how: 'land', units: [italian], wings: [], fleets: [] }])).toEqual([]);
@@ -277,7 +277,7 @@ describe('the attack menu', () => {
 
   it('greys everything at peace or on your own land, saying why', () => {
     // Watching (scouting) and patrolling the sea are not acts of war, so they stay open.
-    const peace = quiet(newWorld('freeForAll', 'k3-peace', '1936-01-01', 'France'));
+    const peace = quiet(newWorld('freeForAll', 'k3-peace', '1936-01-01', ['France']));
     for (const o of attackMenu(peace, 'France', PIEDMONT).options) if (o.kind !== 'scout' && o.kind !== 'guard') expect(o.why, o.kind).toMatch(/not at war/);
     for (const o of attackMenu(atWar(), 'France', PROVENCE).options) if (o.kind !== 'guard') expect(o.why, o.kind).toMatch(/Provence is yours/);
   });
@@ -349,7 +349,7 @@ describe('saves and lockstep', () => {
   });
 
   it('the computer aims its bombers at its battles and its fleets shell the coast (bot playtest)', () => {
-    let w = newGame({ mode: 'story', seed: 'k3-ai', start: '1939', player: null });
+    let w = newGame({ mode: 'story', seed: 'k3-ai', start: '1939', players: [] });
     let aimed = 0;
     let shelled = 0;
     for (let d = 0; d < 40; d++) {

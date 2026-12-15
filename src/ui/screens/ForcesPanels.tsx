@@ -9,6 +9,7 @@ import { atWar } from '../../sim/war';
 import { picturesOf, skyOver } from '../forces';
 import { useGame } from '../store';
 import { Frame, Link, Row } from './Sidebar';
+import { seat } from '../seat';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const pct = (x: number) => `${Math.round(x)}%`;
@@ -105,7 +106,7 @@ export function ZoneView({ w, id }: { w: World; id: string }) {
   const zone = zoneById(id);
   if (!zone) return null;
   const i = ZONE_INDEX[id];
-  const me = w.player;
+  const me = seat(w);
   const { sea, friends } = picturesOf(w);
   const status = me ? sea.status(me, i) : 'open';
   const fleets = w.fleets.filter((f) => f.zone === id);
@@ -170,7 +171,7 @@ export function FleetView({ w, id }: { w: World; id: number }) {
   const zone = zoneById(f.zone)!;
   const i = ZONE_INDEX[f.zone];
   const { sea } = picturesOf(w);
-  const mine = f.owner === w.player;
+  const mine = f.owner === seat(w);
   const others = w.fleets.filter((x) => x.owner === f.owner && x.zone === f.zone && x.id !== f.id);
   const atSea = w.day < f.arrives;
   return (
@@ -309,7 +310,7 @@ export function WingsView({ w, province }: { w: World; province: number }) {
   const { setOrdering } = useGame.getState();
   const ordering = useGame((s) => s.ordering);
   const notice = useGame((s) => s.notice);
-  const me = w.player;
+  const me = seat(w);
   const p = PROVINCES[province];
   const wings = w.wings.filter((x) => x.base === province && x.owner === me);
   if (!me || !wings.length)

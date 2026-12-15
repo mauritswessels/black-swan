@@ -3,6 +3,34 @@
 Versions from 1.0.0 on are numbered. Each one starts with a heading like `## 1.0.1: What it brings`;
 that section becomes the notes on the GitHub release and on the update card in the app.
 
+## 1.12.0: Many players in one world (2026-12-15)
+
+The first step towards playing against your friends (Stage N1 of the multiplayer plan). Nothing
+changes on screen yet, and single-player plays exactly as in 1.11: eight test games, 5,900 days
+in all, gave the same world on every day. The report is docs/stage-n1.md.
+
+- **A list of players.** A game used to have one player. It now has a list of them: none when
+  the AI plays alone, one in single-player, and up to eight in a Free-for-all with friends
+  (Story mode stays one player until a later version). Every country nobody plays is led by the
+  AI, exactly as before. A country a person leads never gets the AI, even while its player is
+  away: its armies keep their last orders and its economy its last settings.
+- **Each player sees their own game.** Decisions land on the desk of the player they are for,
+  and two players at war with the same country each get their own offer of peace. The news,
+  and the end report with its verdict, are written for the player who reads them; with friends
+  the report also lists every player's place.
+- **Diplomacy between friends.** An offer of peace, an alliance, a non-aggression pact or a call
+  to arms from one player to another is now a decision on the other player's desk, instead of
+  an answer worked out by the AI. The one who asked hears the answer, and only they do.
+- **Orders that travel.** Every order can now carry the game day it takes effect and the country
+  that gave it, and is checked against that country: one player cannot move another's
+  divisions or sign for another country, whatever their computer sends.
+- **Saves.** The save format goes from version 15 to 16. Older saves load as before: their one
+  player becomes a list of one.
+- **Tests.** Copies of a Free-for-all with eight bot players, with their orders shuffled as a
+  jittery network would deliver them, stay the same every day. A new GitHub check plays the
+  same games in Node (Google's JavaScript engine) and in Bun (Apple's, as in the Mac app) and
+  compares the world's fingerprint for every day.
+
 ## 1.11.0: The long last year (2026-12-15)
 
 The second balance pass. In Story mode Germany no longer collapses in the autumn of 1944: it

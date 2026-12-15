@@ -29,6 +29,7 @@ import { CountryDiplomacy, DecisionView, DiplomacyPanel, Settlement } from './Di
 import { FleetView, ForcesPanel, SeaOrders, WingsView, ZoneView } from './ForcesPanels';
 import { HomeFrontPanel, PlansPanel, PlanView, ResearchPanel, TechView } from './HomePanels';
 import { ArmiesPanel, ArmyButtons, ArmyView } from './ArmyPanels';
+import { seat } from '../seat';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
@@ -282,7 +283,7 @@ function Units({ w, ids }: { w: World; ids: number[] }) {
 
 function Province({ w, id }: { w: World; id: number }) {
   const p = PROVINCES[id];
-  const me = w.player;
+  const me = seat(w);
   const holder = w.controller[id];
   const here = w.units.filter((u) => u.at === id);
   const seen = visibleProvinces(w, me)[id];
@@ -389,7 +390,7 @@ function Province({ w, id }: { w: World; id: number }) {
 }
 
 function ForeignStack({ w, province, owner }: { w: World; province: number; owner: string }) {
-  const me = w.player;
+  const me = seat(w);
   const units = w.units.filter((u) => u.at === province && u.owner === owner);
   const enemy = !!me && atWar(w, me, owner);
   const c = countryByName(owner);
@@ -426,7 +427,7 @@ function ForeignStack({ w, province, owner }: { w: World; province: number; owne
 function CountryView({ w, name }: { w: World; name: string }) {
   const c = COUNTRIES.find((k) => k.name === name);
   if (!c) return null;
-  const me = w.player;
+  const me = seat(w);
   const gone = w.capitulated.includes(name);
   const held = w.controller.filter((x) => x === name).length;
   const home = PROVINCES.filter((p) => w.owner[p.id] === name);
@@ -519,7 +520,7 @@ function FrontLine({ w, b }: { w: World; b: Battle }) {
 function BattleView({ w, id }: { w: World; id: number }) {
   const b = w.battles.find((x) => x.id === id);
   if (!b) return null;
-  const me = w.player;
+  const me = seat(w);
   const o = outlookAt(w, b.province, picturesOf(w).air.battle, fireOf(w));
   const mine = me && b.attackers.includes(me) ? 'attacker' : me && b.defenders.includes(me) ? 'defender' : null;
   return (
@@ -579,7 +580,7 @@ function ReportView({ w, id }: { w: World; id: number }) {
 }
 
 function Reports({ w }: { w: World }) {
-  const me = w.player;
+  const me = seat(w);
   const mine = [...w.reports].reverse().filter((r) => !me || r.attackers.includes(me) || r.defenders.includes(me));
   return (
     <Frame kicker="Battle reports" title="Battle reports" sub="Newest first">
@@ -611,7 +612,7 @@ export function Sidebar() {
     case 'army':
       return <ArmyView w={w} id={sel.id} />;
     case 'armies':
-      return w.player ? <ArmiesPanel w={w} me={w.player} /> : null;
+      return seat(w) ? <ArmiesPanel w={w} me={seat(w)!} /> : null;
     case 'province':
       return <Province w={w} id={sel.id} />;
     case 'stack':
@@ -625,25 +626,25 @@ export function Sidebar() {
     case 'reports':
       return <Reports w={w} />;
     case 'economy':
-      return w.player ? <EconomyPanel w={w} me={w.player} /> : null;
+      return seat(w) ? <EconomyPanel w={w} me={seat(w)!} /> : null;
     case 'production':
-      return w.player ? <ProductionPanel w={w} me={w.player} /> : null;
+      return seat(w) ? <ProductionPanel w={w} me={seat(w)!} /> : null;
     case 'research':
-      return w.player ? <ResearchPanel w={w} me={w.player} /> : null;
+      return seat(w) ? <ResearchPanel w={w} me={seat(w)!} /> : null;
     case 'tech':
-      return w.player ? <TechView w={w} me={w.player} id={sel.id} /> : null;
+      return seat(w) ? <TechView w={w} me={seat(w)!} id={sel.id} /> : null;
     case 'plans':
-      return w.player ? <PlansPanel w={w} me={w.player} /> : null;
+      return seat(w) ? <PlansPanel w={w} me={seat(w)!} /> : null;
     case 'plan':
-      return w.player ? <PlanView w={w} me={w.player} id={sel.id} /> : null;
+      return seat(w) ? <PlanView w={w} me={seat(w)!} id={sel.id} /> : null;
     case 'politics':
-      return w.player ? <HomeFrontPanel w={w} me={w.player} /> : null;
+      return seat(w) ? <HomeFrontPanel w={w} me={seat(w)!} /> : null;
     case 'diplomacy':
-      return w.player ? <DiplomacyPanel w={w} me={w.player} /> : null;
+      return seat(w) ? <DiplomacyPanel w={w} me={seat(w)!} /> : null;
     case 'decision':
       return <DecisionView w={w} id={sel.id} />;
     case 'forces':
-      return w.player ? <ForcesPanel w={w} me={w.player} /> : null;
+      return seat(w) ? <ForcesPanel w={w} me={seat(w)!} /> : null;
     case 'zone':
       return <ZoneView w={w} id={sel.id} />;
     case 'fleet':

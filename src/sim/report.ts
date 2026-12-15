@@ -9,6 +9,7 @@ import { CHAPTERS } from './chapters';
 import { COUNTRIES } from './countries';
 import { isMajor } from './diplomacy';
 import { PROVINCES } from './map';
+import { leadPlayer } from './players';
 import { ATROCITY_LINE } from './story';
 import type { World } from './types';
 import { dateLabel } from './world';
@@ -31,6 +32,7 @@ export interface ScoreRow {
 
 export interface Report {
   mode: World['mode'];
+  /** The player the report is for. */
   player: string | null;
   ended: { date: string; why: string } | null;
   /** One line that sums the game up. */
@@ -43,6 +45,8 @@ export interface Report {
   timeline: { id: string; title: string; date: string; inGame: string; same: boolean }[];
   losses: { country: string; lost: number }[];
   scores: ScoreRow[];
+  /** A game with friends (1.12): every player's place in the score table, best first. Empty with one player. */
+  rivals: { country: string; place: number; points: number; out: boolean }[];
   economy: { debt: number; inflation: number; stability: number; support: number } | null;
 }
 
@@ -89,15 +93,23 @@ export function scores(w: World): ScoreRow[] {
   })).sort((a, b) => b.points - a.points || a.country.localeCompare(b.country));
 }
 
-function verdict(w: World, table: ScoreRow[]): string {
-  const me = w.player;
+/** Every player's place in the score table, best first (only in a game with more than one player). */
+function rivalsOf(w: World, table: ScoreRow[]): Report['rivals'] {
+  if (w.players.length < 2) return [];
+  return table.flatMap((r, i) => (w.players.includes(r.country) ? [{ country: r.country, place: i + 1, points: r.points, out: r.out }] : []));
+}
+
+function verdict(w: World, table: ScoreRow[], me: string | null): string {
   if (w.mode !== 'story') {
     const top = table[0];
     if (!me) return `${top.country} holds the most, with ${top.points} victory points.`;
     const place = table.findIndex((r) => r.country === me) + 1;
     const mine = table[place - 1];
     if (mine.out) return `${me} surrendered. ${top.country} holds the most, with ${top.points} victory points.`;
-    return place === 1 ? `${me} is the strongest country on the map, with ${mine.points} victory points.` : `${me} is number ${place} of ${table.length}, with ${mine.points} victory points. ${top.country} leads with ${top.points}.`;
+    const first = place === 1 ? `${me} is the strongest country on the map, with ${mine.points} victory points.` : `${me} is number ${place} of ${table.length}, with ${mine.points} victory points. ${top.country} leads with ${top.points}.`;
+    const best = rivalsOf(w, table)[0];
+    if (!best || best.country === top.country) return first;
+    return best.country === me ? `${first} No other player holds more.` : `${first} Among the players, ${best.country} leads with ${best.points}.`;
   }
   const s = w.story;
   if (me && w.capitulated.includes(me)) return `${me} was defeated.`;
@@ -108,9 +120,9 @@ function verdict(w: World, table: ScoreRow[]): string {
   return germany ? 'Germany has been defeated and the great powers are at peace.' : 'The great powers are at peace, and Germany was not defeated.';
 }
 
-export function report(w: World): Report {
+/** The report as one player sees it (each player in a game with friends gets their own); `me` null for a game the AI played alone. */
+export function report(w: World, me: string | null = leadPlayer(w)): Report {
   const s = w.story;
-  const me = w.player;
   const table = scores(w);
   const rows: CompareRow[] = [];
   if (w.mode === 'story') {
@@ -134,13 +146,14 @@ export function report(w: World): Report {
     mode: w.mode,
     player: me,
     ended: s.ended ? { date: date(w, s.ended.day), why: s.ended.why } : null,
-    verdict: verdict(w, table),
+    verdict: verdict(w, table, me),
     rows,
     chapters,
     cards: { filed: s.cards.length, total: CARDS.length },
     timeline,
     losses: Object.entries(s.losses).map(([country, lost]) => ({ country, lost: Math.round(lost * 10) / 10 })).filter((x) => x.lost >= 0.5).sort((a, b) => b.lost - a.lost).slice(0, 8),
     scores: table,
+    rivals: rivalsOf(w, table),
     economy: e ? { debt: Math.round(e.debt), inflation: Math.round(e.inflation * 10) / 10, stability: Math.round(e.stability), support: Math.round(e.warSupport) } : null,
   };
 }

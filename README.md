@@ -4,6 +4,15 @@ A grand-strategy game set in the world of 1936. You lead a real country through 
 the war that followed, and face what its leaders faced: armies, factories, money, allies and
 public support. It is built to teach the history and the economics as you play.
 
+> **Version 1.12: many players in one world.** The first step towards playing against your
+> friends over the internet. Nothing changes on screen yet, and single-player plays exactly as
+> in 1.11 (checked day by day). Inside, a game now has a list of players instead of one: up to
+> eight people can each lead a country in the same Free-for-all, with their own news, decisions
+> and end report, while the AI leads every other country. Offers of peace, alliances and calls
+> to arms between two players become decisions on the other player's desk. Orders carry the day
+> they take effect and the country that gave them, and tests prove that copies of the same game
+> stay identical, even in Apple's JavaScript engine.
+>
 > **Version 1.11: the long last year.** A second balance pass for Story mode. Germany no longer
 > collapses in the autumn of 1944: after Casablanca it fights for unconditional surrender, holds
 > the Atlantic Wall, Italy and Berlin, raises the Volkssturm, and gives up only when most of
@@ -361,7 +370,8 @@ src/sim/          the game engine: pure TypeScript, no UI, fully testable
   ai.ts           the army commander for AI countries: fronts, offensives, encirclement
   armies.ts       the player's armies: Hold, Push, Fall back, Reserve, pincers
   commanders.ts   the 24 generals who can lead them, and their traits
-  game.ts         advance(): one day with a player, the AI leading every other country
+  game.ts         advance(): one day with the players' orders, the AI leading every other country
+  players.ts      the players (none, one, or up to eight with friends) and stamped orders
   intel.ts        what a country can see (fog of war)
   testwar.ts      AI against AI test wars, used by the balance report
   map.ts          the provinces (the 280 of Europe first, then the world), distances,
@@ -379,6 +389,7 @@ src/ui/           React screens, widgets, sound and the War Room theme
                   the war replay
   audio/          sound made in code: clicks, alarms, the map room hum and the guns
   settings.ts     the player's settings and their defaults
+  seat.ts         which country the person at this computer leads
   updates.ts      checking for, downloading and installing a new version
   releaseNotes.ts release notes as plain text, and comparing version numbers
 src-tauri/        the Mac app wrapper (Tauri): save files, the menu, updates, the icon
@@ -389,7 +400,9 @@ scripts/          build-map.mjs turns modern map data into 1936 provinces (map-c
                   map-world.mjs adds the rest of the world;
                   build-sea.mjs draws the sea zones and works out the coasts;
                   update.mjs is `npm run update`; set-version.mjs is `npm run set-version`;
-                  release-notes.mjs takes a version's notes from CHANGELOG.md
+                  release-notes.mjs takes a version's notes from CHANGELOG.md;
+                  engines.ts plays the same games in Node and in Bun (Apple's engine)
+                  and writes every day's fingerprint; bots.ts plays countries for tests
 tests/            unit tests
 CHANGELOG.md      what each stage added
 ```
@@ -441,9 +454,10 @@ each province, 1.3 adds armies with Hold and Push orders, 1.4 the right-click at
 for land, sea and air, 1.4.1 makes Poland hold out about as long as it really did, 1.5
 brings the finer map of 280 provinces and deep attacks, 1.6 is a balance pass so that the
 war in Europe lasts about as long as it really did, 1.7 the world map, 1.8 the war in China
-1.9 America and the Atlantic, 1.10 the Pacific war and 1.11 a second balance pass (see
-CHANGELOG.md). Next: playing against friends over the internet (the engine is already deterministic, with a fingerprint
-check for it).
+1.9 America and the Atlantic, 1.10 the Pacific war, 1.11 a second balance pass and 1.12 many
+players in one world (see CHANGELOG.md). Next: playing against friends over the internet, in
+stages: 1.13 the lockstep engine (two windows on one Mac), 1.14 the relay server and lobby
+(the first game with friends), 2.0 saves, rejoining and drop-outs, 2.1 Story mode with friends.
 
 ## History and symbols
 

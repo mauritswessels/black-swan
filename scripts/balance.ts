@@ -203,7 +203,7 @@ const played = (start: World, days: number, seed?: string): World => {
 const histories = SEEDS.map((seed) => played(newWorld('story', seed), dayOf('1936-01-01', END), seed));
 // The short September 1939 start, also led by the AI throughout.
 const SEEDS_1939 = ['1939-1', '1939-2', '1939-3'];
-const histories1939 = SEEDS_1939.map((seed) => played(newGame({ mode: 'story', start: '1939', player: null, seed }), dayOf('1939-09-01', END), seed));
+const histories1939 = SEEDS_1939.map((seed) => played(newGame({ mode: 'story', start: '1939', players: [], seed }), dayOf('1939-09-01', END), seed));
 const landingRows = LANDINGS.map(([what, real, where]) => {
   const ids = new Set(where.map((n) => PROVINCES.find((p) => p.name === n)!.id));
   const when = histories.map((w) => {
@@ -251,7 +251,7 @@ const storyRows = histories.map((w, i) => {
 // Free-for-all: no treaties, no timetable, five years.
 const FFA_SEEDS = ['ffa-1', 'ffa-2', 'ffa-3'];
 const ffaRows = FFA_SEEDS.map((seed) => {
-  const w = played(newGame({ mode: 'freeForAll', start: '1936', player: null, seed }), 365 * 5 + 1);
+  const w = played(newGame({ mode: 'freeForAll', start: '1936', players: [], seed }), 365 * 5 + 1);
   const table = scores(w);
   const wars = allNews.get(w)!.filter((e) => /declares war on/.test(e.text)).length;
   const first = allNews.get(w)!.find((e) => /declares war on/.test(e.text));
@@ -262,7 +262,7 @@ const ffaRows = FFA_SEEDS.map((seed) => {
 // When Poland falls, all three push toward Paris: the north and south armies through the Low Countries and the centre.
 const ARMY_SEEDS = ['armies-1', 'armies-2', 'armies-3'];
 const armyRows = ARMY_SEEDS.map((seed) => {
-  let w = newGame({ mode: 'story', start: '1939', player: 'Germany', seed });
+  let w = newGame({ mode: 'story', start: '1939', players: ['Germany'], seed });
   const id = (n: string) => PROVINCES.find((p) => p.name === n || p.city === n)!.id;
   const germans = w.units.filter((u) => u.owner === 'Germany');
   // The provinces named, and the parts the finer map of 1.5 split off them.

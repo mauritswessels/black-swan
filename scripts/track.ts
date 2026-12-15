@@ -16,7 +16,7 @@ const seed = args[0] ?? 'track-1';
 const start = (args[1] ?? '1936') as '1936' | '1939';
 const out = args[2];
 const END = '1946-01-01';
-let w = newGame({ mode: 'story', start, player: null, seed });
+let w = newGame({ mode: 'story', start, players: [], seed });
 const days = dayOf(start === '1936' ? '1936-01-01' : '1939-09-01', END);
 const id = (n: string) => PROVINCES.find((p) => p.name === n)!.id;
 const MOSCOW = id('Moscow');

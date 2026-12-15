@@ -8,6 +8,7 @@ import { dateLabel } from '../../sim/world';
 import { useGame } from '../store';
 import { Shell } from './Overlays';
 import { Frame, Link, Row } from './Sidebar';
+import { seat } from '../seat';
 
 const KIND: Record<CardKind, string> = { event: 'What really happened', economy: 'What really happened · the economy', atrocity: 'What really happened · a crime of the time' };
 const dateOf = (w: World, day: number) => dateLabel({ startDate: w.startDate, day });
@@ -117,11 +118,11 @@ function Standings({ w, limit }: { w: World; limit?: number }) {
       </thead>
       <tbody>
         {shown.map((r, i) => (
-          <tr key={r.country} className={r.country === w.player ? 'me' : ''}>
+          <tr key={r.country} className={r.country === seat(w) ? 'me' : ''}>
             <td>{i + 1}</td>
             <th scope="row">
               {r.country}
-              {r.country === w.player ? ' (you)' : ''}
+              {r.country === seat(w) ? ' (you)' : ''}
               {r.out ? ' · surrendered' : ''}
             </th>
             <td>{r.points}</td>
@@ -137,7 +138,7 @@ function Standings({ w, limit }: { w: World; limit?: number }) {
 export function ChroniclePanel({ w }: { w: World }) {
   const { select, setOverlay, togglePauseOnCard } = useGame.getState();
   const pauseOnCard = useGame((s) => s.pauseOnCard);
-  const me = w.player;
+  const me = seat(w);
   const s = w.story;
   if (w.mode !== 'story') {
     const left = Math.max(0, s.endDay - w.day);
@@ -246,7 +247,7 @@ export function EndReport() {
   const w = useGame((s) => s.world);
   const { setOverlay, go } = useGame.getState();
   if (!w) return null;
-  const r = report(w);
+  const r = report(w, seat(w));
   const story = r.mode === 'story';
   return (
     <Shell title={r.ended ? (story ? 'The end of the story' : 'The end of the game') : 'Report so far'}>

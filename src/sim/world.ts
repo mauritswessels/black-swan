@@ -120,8 +120,8 @@ function startingUnits(mainRng: Rng, farRng: Rng): Unit[] {
   return units;
 }
 
-/** `player` is the country the person at the keyboard leads; null means every country is led by the AI. */
-export function newWorld(mode: Mode, seedText: string, startDate = '1936-01-01', player: string | null = null): World {
+/** `players` are the countries people lead (players.ts); with none, every country is led by the AI. */
+export function newWorld(mode: Mode, seedText: string, startDate = '1936-01-01', players: string[] = []): World {
   const seed = seedFrom(seedText);
   const rng = new Rng(seed);
   const units = startingUnits(rng, new Rng(seedFrom(`${seedText}:world`)));
@@ -131,7 +131,7 @@ export function newWorld(mode: Mode, seedText: string, startDate = '1936-01-01',
   const economies = startEconomies({ controller, factories, units, wars: [], fleets: forces.fleets, wings: forces.wings });
   // In Story mode the rest of the world sits out the war, all but East Asia (countries.ts, 1.8).
   const asleep = mode === 'story' ? [...STORY_ASLEEP] : [];
-  return { mode, player, seed, rng: rng.state, day: 0, startDate, units, nextUnitId: units.length, controller, owner: [...controller], diplomacy: startDiplomacy(economies, asleep), wars: [], declaredBy: {}, capitulated: [], asleep, battles: [], nextBattleId: 0, reports: [], economies, factories, ...forces, story: startStory('1936', 'close', seed), replay: startReplay(controller, 0), armies: [], nextArmyId: 0, strikes: [], nextStrikeId: 0 };
+  return { mode, players: [...players], seed, rng: rng.state, day: 0, startDate, units, nextUnitId: units.length, controller, owner: [...controller], diplomacy: startDiplomacy(economies, asleep), wars: [], declaredBy: {}, capitulated: [], asleep, battles: [], nextBattleId: 0, reports: [], economies, factories, ...forces, story: startStory('1936', 'close', seed), replay: startReplay(controller, 0), armies: [], nextArmyId: 0, strikes: [], nextStrikeId: 0 };
 }
 
 /** Organisation regained per day of rest with full supply. */
@@ -164,7 +164,7 @@ function draftOf(world: World): StepDraft {
     strikes: (world.strikes ?? []).map((s) => ({ ...s, units: [...s.units], wings: [...s.wings], fleets: [...s.fleets] })), nextStrikeId: world.nextStrikeId ?? 0,
     fleets: world.fleets.map((f) => ({ ...f, ships: { ...f.ships } })), wings: world.wings.map((x) => ({ ...x })), nextForceId: world.nextForceId, bombed: { ...world.bombed },
     clashes: world.clashes, forceLog: world.forceLog, nextForceEventId: world.nextForceEventId,
-    day: world.day, startDate: world.startDate, mode: world.mode, player: world.player,
+    day: world.day, startDate: world.startDate, mode: world.mode, players: world.players,
     units: world.units.map((u) => ({ ...u, path: [...u.path] })), nextUnitId: world.nextUnitId,
     controller: [...world.controller], owner: [...world.owner], wars: [...world.wars], declaredBy: { ...world.declaredBy }, capitulated: [...world.capitulated], asleep: world.asleep,
     economies: cloneEconomies(world.economies), factories: { civ: [...world.factories.civ], mil: [...world.factories.mil] }, diplomacy: cloneDiplomacy(world.diplomacy), story: cloneStory(world.story),

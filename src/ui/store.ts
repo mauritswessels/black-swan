@@ -26,6 +26,7 @@ import type { MenuOption } from '../sim/strike';
 import { lessonById, type LessonView } from '../tutorial/lessons';
 import { markLessonDone } from './lessonProgress';
 import { loadSettings, storeSettings, type Settings } from './settings';
+import { seat } from './seat';
 
 export type Screen = 'title' | 'setup' | 'game' | 'lessons';
 export type MapMode = 'political' | 'terrain' | 'supply' | 'diplomacy' | 'airsea';
@@ -186,15 +187,14 @@ const readMuted = () => {
 const startSettings = loadSettings();
 
 const MODE_NAME: Record<Mode, string> = { story: 'Story', freeForAll: 'Free-for-all' };
-export const summaryOf = (w: World) => `${w.player ?? 'Observer'} · ${MODE_NAME[w.mode]} · ${dateLabel(w)}`;
+export const summaryOf = (w: World) => `${seat(w) ?? 'Observer'} · ${MODE_NAME[w.mode]} · ${dateLabel(w)}`;
 const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 let newsId = 0;
 /** Headlines for what changed between yesterday and today. */
-function headlines(before: World, after: World): News[] {
+function headlines(before: World, after: World, me: string | null = seat(after)): News[] {
   const out: News[] = [];
-  const me = after.player;
   const add = (text: string, tone: News['tone'], province?: number, open?: Selection) => out.push({ id: newsId++, day: after.day, text, tone, province, open });
   const seen = new Set(before.reports.map((r) => r.id));
   for (const r of after.reports) {
@@ -213,8 +213,8 @@ function headlines(before: World, after: World): News[] {
     if (fighting.has(b.id) || !me || !b.defenders.includes(me)) continue;
     add(`${list(b.attackers)} ${b.attackers.length > 1 ? 'attack' : 'attacks'} ${PROVINCES[b.province].name}`, 'bad', b.province, { kind: 'battle', id: b.id });
   }
-  out.push(...forceNews(before, after));
-  out.push(...diplomaticNews(before, after));
+  out.push(...forceNews(before, after, me));
+  out.push(...diplomaticNews(before, after, me));
   // History cards filed today.
   for (const c of after.story.cards.slice(before.story.cards.length)) {
     const card = cardById(c.id);
@@ -307,9 +307,8 @@ function headlines(before: World, after: World): News[] {
 }
 
 /** Headlines from the war at sea and in the air that involve the player. */
-function forceNews(before: World, after: World): News[] {
+function forceNews(before: World, after: World, me: string | null): News[] {
   const out: News[] = [];
-  const me = after.player;
   const last = before.forceLog.length ? before.forceLog[before.forceLog.length - 1].id : -1;
   for (const e of after.forceLog) {
     if (e.id <= last || (me && !e.countries.includes(me))) continue;
@@ -322,12 +321,12 @@ function forceNews(before: World, after: World): News[] {
 }
 
 /** Headlines for diplomatic news and for decisions that have just landed on the player's desk. */
-function diplomaticNews(before: World, after: World): News[] {
+function diplomaticNews(before: World, after: World, me: string | null): News[] {
   const out: News[] = [];
-  const me = after.player;
   const last = before.diplomacy.log.length ? before.diplomacy.log[before.diplomacy.log.length - 1].id : -1;
   for (const e of after.diplomacy.log) {
-    if (e.id <= last) continue;
+    // An answer to another player's offer is for that player only.
+    if (e.id <= last || (e.to && e.to !== me)) continue;
     const mine = !!me && e.countries.includes(me);
     const other = e.countries.find((c) => c !== me) ?? e.countries[0];
     const capital = PROVINCES.find((p) => p.owner === other && p.capital);
@@ -365,7 +364,7 @@ export const useGame = create<Store>((set, get) => {
   const selectedUnits = (): number[] => {
     const { selection, world } = get();
     if (!world || selection?.kind !== 'units') return [];
-    return selection.ids.filter((id) => world.units.some((u) => u.id === id && u.owner === world.player));
+    return selection.ids.filter((id) => world.units.some((u) => u.id === id && u.owner === seat(world)));
   };
 
   return {
@@ -408,7 +407,7 @@ export const useGame = create<Store>((set, get) => {
 
     startGame: ({ mode, start, player, history }) => {
       if (get().preparing !== null) return;
-      const options: GameOptions = { mode, start, player, seed: String(Date.now()), history };
+      const options: GameOptions = { mode, start, players: [player], seed: String(Date.now()), history };
       const begin = (world: World) => {
         const capital = PROVINCES.find((p) => p.owner === player && p.capital);
         set({ ...fresh, world, preparing: null, screen: 'game', overlay: null, focus: capital ? { province: capital.id, n: ++focusN } : null });
@@ -436,8 +435,8 @@ export const useGame = create<Store>((set, get) => {
       const file = readSave<World>(slot);
       if (!file) return false;
       const world = upgradeWorld(file.state);
-      const capital = PROVINCES.find((p) => p.owner === world.player && p.capital);
-      set({ ...fresh, world, screen: 'game', overlay: null, defeated: !!world.player && world.capitulated.includes(world.player), focus: capital ? { province: capital.id, n: ++focusN } : null });
+      const capital = PROVINCES.find((p) => p.owner === seat(world) && p.capital);
+      set({ ...fresh, world, screen: 'game', overlay: null, defeated: !!seat(world) && world.capitulated.includes(seat(world)!), focus: capital ? { province: capital.id, n: ++focusN } : null });
       if (!get().muted) sound.startAmbient();
       return true;
     },
@@ -478,7 +477,8 @@ export const useGame = create<Store>((set, get) => {
         const id = sel.id;
         if (!next.battles.some((b) => b.id === id)) sel = next.reports.some((r) => r.id === id) ? { kind: 'report', id } : null;
       }
-      const defeated = !!next.player && next.capitulated.includes(next.player);
+      const me = seat(next);
+      const defeated = !!me && next.capitulated.includes(me);
       const attacked = get().pauseOnAttack && added.some((n) => n.open?.kind === 'battle');
       // A decision always stops the clock and opens in the sidebar: it has a deadline.
       const decision = added.find((n) => n.open?.kind === 'decision');
@@ -509,7 +509,8 @@ export const useGame = create<Store>((set, get) => {
     shipTo: (province) => {
       const { world } = get();
       const ids = selectedUnits();
-      if (!world?.player || !ids.length) return;
+      const me = seat(world);
+      if (!world || !me || !ids.length) return;
       const { sea, friends } = picturesOf(world);
       const p = PROVINCES[province];
       let sent = 0;
@@ -543,14 +544,16 @@ export const useGame = create<Store>((set, get) => {
 
     force: (order) => {
       const { world } = get();
-      if (!world?.player || world.capitulated.includes(world.player)) return;
+      const me = seat(world);
+      if (!world || !me || world.capitulated.includes(me)) return;
       give(ownOrders(world, [order]));
     },
 
     sailTo: (zone) => {
       const { world, selection } = get();
-      if (!world?.player || selection?.kind !== 'fleet') return;
-      const fleet = world.fleets.find((f) => f.id === selection.id && f.owner === world.player);
+      const me = seat(world);
+      if (!world || !me || selection?.kind !== 'fleet') return;
+      const fleet = world.fleets.find((f) => f.id === selection.id && f.owner === me);
       const target = zoneById(zone);
       if (!fleet || !target) return;
       if (fleet.zone === zone) return set({ notice: `Already in the ${target.name}.`, ordering: false });
@@ -563,8 +566,8 @@ export const useGame = create<Store>((set, get) => {
 
     rebaseTo: (province) => {
       const { world, selection } = get();
-      if (!world?.player || selection?.kind !== 'wings') return;
-      const me = world.player;
+      const me = seat(world);
+      if (!world || !me || selection?.kind !== 'wings') return;
       const wings = world.wings.filter((x) => x.owner === me && x.base === selection.province);
       if (!wings.length) return;
       const no = cannotBase(world, me, province, picturesOf(world).friends.get(me));
@@ -577,13 +580,15 @@ export const useGame = create<Store>((set, get) => {
     setMapMode: (mapMode) => set({ mapMode }),
     openMenu: (province, x, y) => {
       const { world } = get();
-      if (!world?.player || world.capitulated.includes(world.player)) return;
+      const me = seat(world);
+      if (!world || !me || world.capitulated.includes(me)) return;
       set({ menu: { province, x, y }, ordering: false, bySea: false, aim: null });
     },
     closeMenu: () => set({ menu: null }),
     strike: (option) => {
       const { world, menu } = get();
-      if (!world?.player || !option.orders.length) return;
+      const me = seat(world);
+      if (!world || !me || !option.orders.length) return;
       const orders = ownOrders(world, option.orders);
       if (!orders.length) return;
       give(orders);
@@ -596,7 +601,8 @@ export const useGame = create<Store>((set, get) => {
     marchTo: (province) => {
       const { world } = get();
       const ids = selectedUnits();
-      if (!world || !world.player || !ids.length) return;
+      const me = seat(world);
+      if (!world || !me || !ids.length) return;
       const next = give(ids.map((unit) => ({ type: 'move', unit, to: province })));
       if (!next) return;
       const p = PROVINCES[province];
@@ -605,12 +611,12 @@ export const useGame = create<Store>((set, get) => {
       const holder = world.controller[province];
       let notice: string;
       if (moving) {
-        const enemy = next.units.filter((u) => u.at === province && atWar(next, u.owner, world.player!)).length;
+        const enemy = next.units.filter((u) => u.at === province && atWar(next, u.owner, me)).length;
         const adjacent = next.units.some((u) => ids.includes(u.id) && u.path.length === 1 && u.path[0] === province);
         notice = `${plural(moving, 'division')} ${enemy && adjacent ? 'ordered to attack' : 'marching to'} ${p.name}.${moving + already < ids.length ? ' The others have no way there.' : ''}`;
         if (!get().muted) sound.click();
       } else if (already) notice = `Already in ${p.name}.`;
-      else if (holder !== world.player && !atWar(world, world.player, holder)) notice = `${p.name} belongs to ${holder}, which is neutral. Divisions may only enter your own land or a country you are at war with.`;
+      else if (holder !== me && !atWar(world, me, holder)) notice = `${p.name} belongs to ${holder}, which is neutral. Divisions may only enter your own land or a country you are at war with.`;
       else notice = `No way to ${p.name} by land through your own or enemy territory.`;
       set({ notice, ordering: false, bySea: false });
     },
@@ -624,22 +630,24 @@ export const useGame = create<Store>((set, get) => {
 
     act: (order) => {
       const { world, selection } = get();
-      if (!world?.player || world.capitulated.includes(world.player)) return;
+      const me = seat(world);
+      if (!world || !me || world.capitulated.includes(me)) return;
       const next = give(ownOrders(world, [order]));
       if (!next || next === world) return;
-      const added = diplomaticNews(world, next);
+      const added = diplomaticNews(world, next, me);
       const decision = added.find((n) => n.open?.kind === 'decision');
       let sel = selection;
       if (decision) sel = decision.open!;
       else if (sel?.kind === 'decision' && !next.diplomacy.decisions.some((d) => d.id === (sel as { id: number }).id)) sel = { kind: 'diplomacy' };
       if (!get().muted) sound.click();
-      set((s) => ({ news: added.length ? [...s.news, ...added].slice(-40) : s.news, selection: sel, defeated: next.capitulated.includes(world.player!), running: s.running && !next.capitulated.includes(world.player!) }));
+      set((s) => ({ news: added.length ? [...s.news, ...added].slice(-40) : s.news, selection: sel, defeated: next.capitulated.includes(me), running: s.running && !next.capitulated.includes(me) }));
     },
 
     economy: (action) => {
       const { world } = get();
-      if (!world?.player || world.capitulated.includes(world.player)) return;
-      give([{ ...action, country: world.player } as Order]);
+      const me = seat(world);
+      if (!world || !me || world.capitulated.includes(me)) return;
+      give([{ ...action, country: me } as Order]);
     },
 
     startLesson: (id) => {
@@ -693,8 +701,8 @@ export const useGame = create<Store>((set, get) => {
     formArmy: () => {
       const { world } = get();
       const ids = selectedUnits();
-      if (!world?.player || !ids.length) return set({ notice: 'Select some of your divisions first: drag with Shift held to draw a box around them.' });
-      const me = world.player;
+      const me = seat(world);
+      if (!world || !me || !ids.length) return set({ notice: 'Select some of your divisions first: drag with Shift held to draw a box around them.' });
       const next = give([{ type: 'formArmy', country: me, units: ids }]);
       const a = next?.armies?.[next.armies.length - 1];
       if (!next || !a || a.owner !== me || next === world) return;
@@ -704,7 +712,8 @@ export const useGame = create<Store>((set, get) => {
 
     command: (order) => {
       const { world } = get();
-      if (!world?.player || world.capitulated.includes(world.player)) return;
+      const me = seat(world);
+      if (!world || !me || world.capitulated.includes(me)) return;
       give(ownOrders(world, [order]));
       if (!get().muted) sound.click();
     },
@@ -716,7 +725,7 @@ export const useGame = create<Store>((set, get) => {
 
     armyTo: (province, armyId, kind) => {
       const { world, selection, aim } = get();
-      const me = world?.player;
+      const me = seat(world);
       const id = armyId ?? (selection?.kind === 'army' ? selection.id : undefined);
       const a = world && me && id !== undefined ? armiesOf(world, me).find((x) => x.id === id) : undefined;
       if (!world || !me || !a) return;
@@ -729,8 +738,9 @@ export const useGame = create<Store>((set, get) => {
 
     pickArmy: (slot) => {
       const { world, selection } = get();
-      if (!world?.player) return;
-      const a = armiesOf(world, world.player).find((x) => x.slot === slot);
+      const me = seat(world);
+      if (!world || !me) return;
+      const a = armiesOf(world, me).find((x) => x.slot === slot);
       if (!a) return set({ notice: `No army on key ${slot}. Select divisions and press A to form one.` });
       const again = selection?.kind === 'army' && selection.id === a.id;
       const at = armyCentre(world, a);
@@ -739,13 +749,14 @@ export const useGame = create<Store>((set, get) => {
 
     cycleArmy: (step) => {
       const { world, selection } = get();
-      if (!world?.player) return;
-      const provinces = [...new Set(world.units.filter((u) => u.owner === world.player).map((u) => u.at))].sort((a, b) => a - b);
+      const me = seat(world);
+      if (!world || !me) return;
+      const provinces = [...new Set(world.units.filter((u) => u.owner === me).map((u) => u.at))].sort((a, b) => a - b);
       if (!provinces.length) return;
       const current = selection?.kind === 'units' ? world.units.find((u) => u.id === selection.ids[0])?.at : undefined;
       const i = current === undefined ? (step > 0 ? -1 : 0) : provinces.indexOf(current);
       const at = provinces[(i + step + provinces.length) % provinces.length];
-      set({ selection: { kind: 'units', ids: world.units.filter((u) => u.owner === world.player && u.at === at).map((u) => u.id) }, ordering: false, notice: '', focus: { province: at, n: ++focusN } });
+      set({ selection: { kind: 'units', ids: world.units.filter((u) => u.owner === me && u.at === at).map((u) => u.id) }, ordering: false, notice: '', focus: { province: at, n: ++focusN } });
     },
   };
 });

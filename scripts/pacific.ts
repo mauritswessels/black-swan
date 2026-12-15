@@ -18,7 +18,7 @@ const start = (args[2] ?? '1936') as '1936' | '1939';
 const out = args[3];
 const SIDES = ['Japan', 'Siam', 'United States', 'United Kingdom', 'Netherlands', 'Australia', 'New Zealand', 'China', 'Manchukuo'];
 const PACIFIC_ZONES = new Set(['coral', 'tasman', 'solomon', 'bismarck', 'southchina', 'malacca', 'java', 'celebes', 'arafura', 'philippine', 'marianas', 'eastchina', 'japansea', 'okhotsk', 'japanwaters', 'bering', 'northpacific', 'westcoast', 'hawaii', 'centralpacific', 'southpacific', 'eastpacific', 'bengal', 'indian']);
-let w = newGame({ mode: 'story', start, player: null, seed });
+let w = newGame({ mode: 'story', start, players: [], seed });
 const named = ['Hong Kong', 'Malaya', 'Lower Burma', 'Upper Burma', 'Luzon', 'Southern Sumatra', 'Western Java', 'Eastern Borneo', 'New Britain', 'Papua', 'Solomon Islands', 'Gilbert Islands', 'Mariana Islands', 'Palau', 'Visayas', 'Bonin Islands', 'Okinawa', 'Midway', 'Hawaii', 'Tonkin']
   .map((n) => PROVINCES.find((p) => p.name === n)!);
 const rows: any[] = [];

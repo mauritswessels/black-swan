@@ -22,7 +22,7 @@ const id = (name: string) => provinceByName(name).id;
 let base: World | null = null;
 /** A September 1939 world with no player, its clock moved on to `date`. */
 const at = (date: string): World => {
-  base ??= newGame({ mode: 'story', start: '1939', player: null, seed: 'balance11' });
+  base ??= newGame({ mode: 'story', start: '1939', players: [], seed: 'balance11' });
   const w = structuredClone(base);
   w.day = dayOf(w.startDate, date);
   return w;
@@ -123,7 +123,7 @@ describe('the defence of Berlin', () => {
     w.controller[id('East Prussia')] = 'Soviet Union';
     expect(capitalGuard(w, 'Germany')).toEqual([berlin]);
     expect(guardPosts(w, 'Germany', 300).find((g) => g.provinces.includes(berlin))?.want).toBe(BERLIN_GUARD.divisions);
-    expect(capitalGuard({ ...w, player: 'Germany' }, 'Germany')).toEqual([]);
+    expect(capitalGuard({ ...w, players: ['Germany'] }, 'Germany')).toEqual([]);
   });
 });
 
@@ -138,7 +138,7 @@ describe('the Atlantic Wall', () => {
     w.day = dayOf(w.startDate, '1944-01-01');
     expect(guardPosts(w, 'Germany', 300)[0].want).toBe(Math.floor(WEST_WALL.reinforced.share * 300));
     // Not for a player's Germany, and not before the date.
-    expect(guardPosts({ ...w, player: 'Germany' }, 'Germany', 300)).toEqual([]);
+    expect(guardPosts({ ...w, players: ['Germany'] }, 'Germany', 300)).toEqual([]);
     expect(guardPosts(at('1941-06-01'), 'Germany', 300)).toEqual([]);
   });
 

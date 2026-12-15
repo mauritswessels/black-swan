@@ -14,6 +14,7 @@
 import { AGENDA } from './agenda';
 import { wake } from './diplomacy';
 import { advance } from './game';
+import { playersProblem } from './players';
 import { Rng, seedFrom } from './rng';
 import { dayOf, FREE_FOR_ALL_DAYS, startStory } from './story';
 import type { Mode, StartId, World } from './types';
@@ -22,7 +23,8 @@ import { newWorld } from './world';
 export interface GameOptions {
   mode: Mode;
   start: StartId;
-  player: string | null;
+  /** The countries people lead (players.ts): none for a game the AI plays alone, one in single-player, up to eight in Free-for-all. */
+  players: string[];
   seed: string;
   /** Story mode from 1936 only: how closely AI governments keep to the real timetable. */
   history?: 'close' | 'loose';
@@ -43,7 +45,7 @@ function wipe(w: World): World {
 
 function handOver(w: World, o: GameOptions): World {
   const seed = seedFrom(o.seed);
-  const mine = { ...w, player: o.player, seed, rng: new Rng(seed).state, story: { ...w.story, start: '1939' as const } };
+  const mine = { ...w, players: [...o.players], seed, rng: new Rng(seed).state, story: { ...w.story, start: '1939' as const } };
   // Free-for-all wakes the whole world; Story mode keeps the rest of the world out of the war (World.asleep).
   return o.mode === 'freeForAll' ? wipe(wake(mine, mine.asleep ?? [])) : mine;
 }
@@ -54,12 +56,14 @@ function handOver(w: World, o: GameOptions): World {
  * world is the generator's return value. Only the 1939 start takes more than an instant.
  */
 export function* prepareGame(o: GameOptions): Generator<number, World> {
+  const problem = playersProblem(o.mode, o.players);
+  if (problem) throw new Error(problem);
   if (o.start === '1936') {
-    const w = newWorld(o.mode, o.seed, START_DATE, o.player);
+    const w = newWorld(o.mode, o.seed, START_DATE, o.players);
     const story = startStory('1936', o.mode === 'story' ? o.history ?? 'close' : 'close', w.seed);
     return o.mode === 'freeForAll' ? wipe({ ...w, story }) : { ...w, story };
   }
-  let w = newWorld('story', PRELUDE_SEED, START_DATE, null);
+  let w = newWorld('story', PRELUDE_SEED, START_DATE);
   for (let d = 0; d < PRELUDE_DAYS; d++) {
     w = advance(w);
     if (d % 30 === 29) yield (d + 1) / PRELUDE_DAYS;

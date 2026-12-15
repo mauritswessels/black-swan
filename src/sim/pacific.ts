@@ -38,6 +38,7 @@ import { convoyRoute } from './navy';
 import { COAST, ZONE_INDEX, ZONES, type SeaPicture } from './sea';
 import type { Fleet, Order, StoryState, Unit, World } from './types';
 import { warKey } from './war';
+import { isHuman } from './players';
 
 export const JP = 'Japan';
 const UK = 'United Kingdom';
@@ -139,7 +140,7 @@ const SOUTH_INDOCHINA = ['Annam', 'Cochinchina', 'Cambodia', 'Laos'];
 function enterIndochina(d: DipDraft, names: string[], id: string, news: string): void {
   const fr = 'France';
   // Only with a France that has signed an armistice (or is gone), and not one led by a player.
-  if (!(d.story.armistice.includes(fr) || d.capitulated.includes(fr)) || d.player === fr || fighting(d, fr, JP)) return;
+  if (!(d.story.armistice.includes(fr) || d.capitulated.includes(fr)) || isHuman(d, fr) || fighting(d, fr, JP)) return;
   fire(d, id);
   let n = 0;
   for (const p of names.map(P)) if (d.controller[p] === fr) (d.controller[p] = JP), n++;
@@ -270,7 +271,7 @@ function garrisons(d: DipDraft): void {
 }
 
 function indianArmy(d: DipDraft): void {
-  if (d.player === UK || !alive(d, UK) || !fighting(d, UK, JP)) return;
+  if (isHuman(d, UK) || !alive(d, UK) || !fighting(d, UK, JP)) return;
   const asia = new Set(['Bengal', 'Assam', 'Bihar and Orissa', 'Upper Burma', 'Lower Burma', 'United Provinces', 'Madras', 'Ceylon'].map(P));
   if (d.units.filter((u) => u.owner === UK && asia.has(u.at)).length >= INDIA.max) return;
   const at = INDIA.at.map(P).find((p) => d.controller[p] === UK);
@@ -288,7 +289,7 @@ export const SOUTHERN_ARMY: [string, number][] = [['Formosa', 4], ['Hainan', 2],
 /** Divisions taken from the war in China for the southern attack. */
 function southernArmy(d: DipDraft): void {
   fire(d, 'southern-army');
-  if (d.player === JP) return;
+  if (isHuman(d, JP)) return;
   const going = d.units
     .filter((u) => u.owner === JP && PROVINCES[u.at].owner === 'China' && !u.path.length && !u.sea && !u.landing && u.organisation >= 50)
     .sort((a, b) => b.organisation - a.organisation || a.id - b.id);
@@ -352,7 +353,7 @@ export function southernAttack(d: DipDraft & Partial<Pick<World, 'fleets' | 'win
   // (It gathered in November; here it sails on the day, so that the army commander does not send it back to China first.)
   southernArmy(d);
   // The fleet divides: the carriers for the Pearl Harbor strike and then the south, a southern force to cover the landings.
-  if (d.fleets && d.nextForceId !== undefined && d.player !== JP) {
+  if (d.fleets && d.nextForceId !== undefined && !isHuman(d, JP)) {
     const main = d.fleets.filter((f) => f.owner === JP && f.zone === 'japanwaters').sort((a, b) => b.ships.capital + b.ships.carrier - (a.ships.capital + a.ships.carrier) || a.id - b.id)[0];
     if (main) {
       const split = (name: string, zone: string, ships: Partial<Fleet['ships']>): void => {
@@ -403,7 +404,7 @@ function japanSurrenders(d: DipDraft): void {
   capitulate(d, JP, victor);
   // Siam makes peace, and hands back the British land Japan had given it.
   const siam = 'Siam';
-  if (alive(d, siam) && d.player !== siam) {
+  if (alive(d, siam) && !isHuman(d, siam)) {
     let back = false;
     for (const p of PROVINCES) if (d.controller[p.id] === siam && p.owner !== siam && alive(d, d.owner[p.id]) && fighting(d, siam, d.owner[p.id])) (d.controller[p.id] = d.owner[p.id]), (back = true);
     for (const k of d.wars.filter((x) => x.split('|').includes(siam))) {
@@ -418,7 +419,7 @@ function japanSurrenders(d: DipDraft): void {
 function sovietGoesEast(d: DipDraft): void {
   const name = 'Soviet Union';
   fire(d, 'soviets-east');
-  if (d.player === name || !alive(d, name)) return;
+  if (isHuman(d, name) || !alive(d, name)) return;
   const posts = ['Primorye', 'Khabarovsk', 'Chita', 'Eastern Mongolia'].map(P).filter((p) => d.controller[p] === name || (d.controller[p] === 'Mongolia' && allied(d.diplomacy, name, 'Mongolia')));
   if (!posts.length) return;
   const going = d.units
@@ -439,7 +440,7 @@ function sovietGoesEast(d: DipDraft): void {
 function manchuria(d: DipDraft): void {
   const name = 'Soviet Union';
   fire(d, 'manchuria');
-  if (d.player === name || !alive(d, name) || governmentOf(d, name) !== 'communist' || fighting(d, name, JP)) return;
+  if (isHuman(d, name) || !alive(d, name) || governmentOf(d, name) !== 'communist' || fighting(d, name, JP)) return;
   if (hasPact(d.diplomacy, 'nonAggression', name, JP)) {
     dropPacts(d, (p) => p.kind === 'nonAggression' && between(name, JP)(p));
     note(d, 'pact', 'The Soviet Union renounces its neutrality pact with Japan', [name, JP]);
@@ -471,19 +472,19 @@ export function runPacific(d: DipDraft & Partial<Pick<World, 'fleets' | 'wings' 
   // The American fleet moves forward to Hawaii, to keep Japan in check.
   if (on(PACIFIC.pearlBase) && !fired(d, 'pearl-base')) {
     fire(d, 'pearl-base');
-    if (d.player !== US) for (const f of d.fleets ?? []) if (f.owner === US && f.zone === 'westcoast' && f.ships.capital + f.ships.carrier >= 1) (f.zone = 'hawaii'), (f.arrives = d.day + 7);
+    if (!isHuman(d, US)) for (const f of d.fleets ?? []) if (f.owner === US && f.zone === 'westcoast' && f.ships.capital + f.ships.carrier >= 1) (f.zone = 'hawaii'), (f.arrives = d.day + 7);
   }
   // The embargo: an AI America stops the oil when Japan moves south (a player America decides, story.ts).
-  if (jpAlive && on(PACIFIC.embargo) && s.embargo === null && d.player !== US && alive(d, US) && (fighting(d, JP, 'China') || fired(d, 'indochina-south'))) embargo(d);
+  if (jpAlive && on(PACIFIC.embargo) && s.embargo === null && !isHuman(d, US) && alive(d, US) && (fighting(d, JP, 'China') || fired(d, 'indochina-south'))) embargo(d);
   if (jpAlive && on(PACIFIC.garrisons) && !fired(d, 'pacific-garrisons') && !fighting(d, JP, US)) garrisons(d);
   // The southern attack, for an AI Japan whose oil has been cut off.
-  if (jpAlive && on(PACIFIC.strike) && d.player !== JP && s.embargo !== null && !fighting(d, JP, US)) southernAttack(d);
+  if (jpAlive && on(PACIFIC.strike) && !isHuman(d, JP) && s.embargo !== null && !fighting(d, JP, US)) southernAttack(d);
   // A player Japan that goes to war with America gets the surprise of the first blow all the same.
   if (fighting(d, JP, US) && !fired(d, 'pearl-harbor')) pearlRaid(d);
   // Germany and Italy declare war on America four days after Pearl Harbor (america.ts pearlHarbor).
   // Siam lets the Japanese through, and then joins them.
   const siam = 'Siam';
-  if (fired(d, 'southern-attack') && on(PACIFIC.siam) && d.player !== siam && alive(d, siam) && alive(d, JP) && !allied(d.diplomacy, JP, siam) && !fired(d, 'siam-ally')) {
+  if (fired(d, 'southern-attack') && on(PACIFIC.siam) && !isHuman(d, siam) && alive(d, siam) && alive(d, JP) && !allied(d.diplomacy, JP, siam) && !fired(d, 'siam-ally')) {
     fire(d, 'siam-ally');
     addPact(d, 'alliance', JP, siam);
     note(d, 'pact', 'Siam signs an alliance with Japan and lets its armies through to Malaya and Burma', [siam, JP]);
@@ -522,8 +523,8 @@ export const GARRISONS: Record<string, number> = {
 const GARRISON_IDS: [number, number][] = Object.entries(GARRISONS).map(([n, k]) => [P(n), k]);
 
 /** Divisions an AI country keeps in a province of its island perimeter: the army commander does not ship them away (aiForces.ts seaOrders). */
-export function keepAt(w: Pick<World, 'mode' | 'player' | 'controller' | 'wars'> & { asleep?: string[]; capitulated: string[]; story: StoryState }, country: string, province: number): number {
-  if (country !== JP || w.player === JP || !pacificOn(w) || !SOUTH_FOES.some((x) => fighting(w, JP, x))) return 0;
+export function keepAt(w: Pick<World, 'mode' | 'players' | 'controller' | 'wars'> & { asleep?: string[]; capitulated: string[]; story: StoryState }, country: string, province: number): number {
+  if (country !== JP || isHuman(w, JP) || !pacificOn(w) || !SOUTH_FOES.some((x) => fighting(w, JP, x))) return 0;
   for (const [p, n] of GARRISON_IDS) if (p === province) return w.controller[p] === JP ? n : 0;
   return 0;
 }
@@ -533,7 +534,7 @@ export function keepAt(w: Pick<World, 'mode' | 'player' | 'controller' | 'wars'>
  * island of the perimeter it holds with fewer than its garrison, a few a day.
  */
 export function garrisonOrders(w: World, sea: SeaPicture): Order[] {
-  if (w.player === JP || !pacificOn(w) || !alive(w, JP) || !SOUTH_FOES.some((x) => fighting(w, JP, x))) return [];
+  if (isHuman(w, JP) || !pacificOn(w) || !alive(w, JP) || !SOUTH_FOES.some((x) => fighting(w, JP, x))) return [];
   const count = new Map<number, number>();
   for (const u of w.units) if (u.owner === JP) {
     const at = u.sea && !u.sea.landing ? u.sea.to : u.at;

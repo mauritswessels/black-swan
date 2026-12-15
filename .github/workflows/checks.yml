@@ -28,6 +28,32 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  engines:
+    # Multiplayer (1.12 on): every Mac must reach exactly the same world. The Mac app runs the
+    # game in Apple's JavaScript engine, the tests in Google's (Node). Bun uses Apple's engine:
+    # the same games, day by day, must give the same fingerprints in both.
+    name: Same world in Node and in Apple's engine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: oven-sh/setup-bun@v2
+      - run: npm ci --no-fund --no-audit
+      - run: npx vite-node scripts/engines.ts -- node.txt
+      - run: bun scripts/engines.ts bun.txt
+      - name: Every day's fingerprint is the same
+        run: |
+          if diff node.txt bun.txt > engines.diff; then
+            echo "Node and Bun agree on all $(wc -l < node.txt) fingerprints."
+          else
+            echo "::error::The two engines drifted apart. First differences:"
+            head -20 engines.diff
+            exit 1
+          fi
+
   mac-app:
     name: Mac app builds and starts
     runs-on: macos-latest

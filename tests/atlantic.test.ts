@@ -34,7 +34,7 @@ describe('America and the Dominions in Story mode (1.9)', () => {
   it('sends troops overseas only for its planned operations', () => {
     expect(onlyOperations(w, US)).toBe(true);
     expect(onlyOperations(w, 'United Kingdom')).toBe(false);
-    expect(onlyOperations({ ...w, player: US }, US)).toBe(false);
+    expect(onlyOperations({ ...w, players: [US] }, US)).toBe(false);
     for (const o of OPERATIONS.filter((x) => ATLANTIC.includes(x.by))) expect(o.targets.length, o.id).toBeGreaterThan(0);
   });
 
@@ -122,7 +122,7 @@ describe('America and the Dominions in Story mode (1.9)', () => {
   });
 
   it('asks an American player about Cash and Carry on its real date', () => {
-    let x = war(at(newWorld('story', 'atlantic-player', '1936-01-01', US), AMERICA.cashAndCarry), ['United Kingdom', 'Germany']);
+    let x = war(at(newWorld('story', 'atlantic-player', '1936-01-01', [US]), AMERICA.cashAndCarry), ['United Kingdom', 'Germany']);
     x = step(x);
     expect(x.diplomacy.decisions.some((q) => q.country === US && q.event === 'cash-and-carry')).toBe(true);
     // An American player decides; the AI does not do it for them.

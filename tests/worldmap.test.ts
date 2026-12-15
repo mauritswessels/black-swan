@@ -71,7 +71,7 @@ describe('the world map (1.7)', () => {
     const w = newWorld('freeForAll', 'awake');
     expect(w.asleep).toEqual([]);
     expect(cannotDeclare(w, 'Japan', 'China')).toBeNull();
-    const ffa = newGame({ mode: 'freeForAll', start: '1936', player: 'Japan', seed: 'ffa' });
+    const ffa = newGame({ mode: 'freeForAll', start: '1936', players: ['Japan'], seed: 'ffa' });
     expect(ffa.asleep).toEqual([]);
     const woken = wake(newWorld('story', 'wake'), ['Japan', 'China']);
     expect(woken.asleep).not.toContain('Japan');

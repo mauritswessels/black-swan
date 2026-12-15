@@ -19,12 +19,13 @@ import { keepAt } from './pacific';
 import { COAST, type SeaPicture } from './sea';
 import type { Order, Unit, World } from './types';
 import { atWar } from './war';
+import { isHuman } from './players';
 
 /** Divisions an operation's landing may be short of its size and still go in (a smaller first wave). */
 const SHORT = 0.5;
 
 export function waveLandings(w: World, country: string, sea: SeaPicture, friends: Map<string, Set<string>>): Order[] {
-  if (w.mode !== 'story' || country === w.player || !w.story.pacific) return [];
+  if (w.mode !== 'story' || isHuman(w, country) || !w.story.pacific) return [];
   const ashore = landedOperations(w, country);
   const ops = activeOperations(w, country).filter((o) => o.wave && o.kind === 'landing' && !ashore.includes(o));
   if (!ops.length) return [];

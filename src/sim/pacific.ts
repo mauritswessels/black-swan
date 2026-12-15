@@ -200,8 +200,11 @@ export const GARRISON_1941: [string, string, number][] = [
   [US, 'Luzon', 3], [US, 'Visayas', 1], [US, 'Hawaii', 2],
   [NL, 'Western Java', 2], [NL, 'Southern Sumatra', 1], [NL, 'Eastern Borneo', 1],
 ];
-/** The Indian Army grows during the war: one more division in India every INDIA.every days while Britain fights Japan, up to INDIA.max in India and Burma. */
-export const INDIA = { every: 90, max: 10, at: ['Bengal', 'Assam', 'Bihar and Orissa'] };
+/**
+ * The Indian Army grows during the war: one more division in India every INDIA.every days while Britain fights Japan, up to INDIA.max in India and Burma.
+ * (1.11: was one every 90 days up to 10. Fourteenth Army had about 16 divisions in 1944 and 1945, and Britain never got Burma back before.)
+ */
+export const INDIA = { every: 60, max: 16, at: ['Bengal', 'Assam', 'Bihar and Orissa'] };
 
 const addUnit = (d: DipDraft, owner: string, at: number, strength = 75): Unit => {
   const u: Unit = { id: d.nextUnitId++, owner, type: 'infantry', at, strength, organisation: 70, path: [], progress: 0, dugIn: 5, supply: 1 };
@@ -370,7 +373,12 @@ export function southernAttack(d: DipDraft & Partial<Pick<World, 'fleets' | 'win
 export const LOST_ISLANDS: [string, number][] = [['Mariana Islands', 1], ['Luzon', 1], ['Bonin Islands', 1], ['Okinawa', 1]];
 /** Japan surrenders at this score with the Soviet Union in the war, or at SURRENDER_ALONE without it. */
 export const SURRENDER_AT = 3;
-export const SURRENDER_ALONE = 6;
+/**
+ * Without the Soviet Union in the war it takes more (1.11, was 6): the outer islands, empty tanks
+ * and Germany beaten were not enough. Japan's leaders still hoped to bleed an invasion of the home
+ * islands and to bargain through Moscow until the Soviet declaration of war in August 1945.
+ */
+export const SURRENDER_ALONE = 7;
 
 /**
  * How lost Japan's war looks: a point for each outer island gone (LOST_ISLANDS), one for empty oil

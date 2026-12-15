@@ -580,6 +580,8 @@ export interface StoryState {
   lendLease?: LendLeaseRecord;
   /** The Pacific war (1.10, pacific.ts): Japan's oil, the embargo, governments in exile. Missing in older saves: the Pacific war stays as it was in 1.9. */
   pacific?: import('./pacific').PacificState;
+  /** Divisions of the Volkssturm raised so far (1.11, story.ts). Missing means none. */
+  volkssturm?: number;
 }
 
 /** One month's convoys of American aid to one country, by one route, in factory-days of equipment (KIT_COST). */

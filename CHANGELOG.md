@@ -3,6 +3,39 @@
 Versions from 1.0.0 on are numbered. Each one starts with a heading like `## 1.0.1: What it brings`;
 that section becomes the notes on the GitHub release and on the update card in the app.
 
+## 1.11.0: The long last year (2026-12-15)
+
+The second balance pass. In Story mode Germany no longer collapses in the autumn of 1944: it
+now fights on into 1945, as it really did, and Japan's end moves later with it. The report is
+docs/balance-stage-o.md.
+
+- **Unconditional surrender.** From the Casablanca conference (January 1943) a fascist Germany
+  at war with Britain or America gives up only when its enemies hold three quarters of its own
+  land of 1936, Berlin included (or 85% without Berlin). Land it conquered no longer counts.
+  Before, it surrendered the day Berlin fell, often with 250 divisions still in the field.
+- **The Atlantic Wall.** From March 1942 an AI Germany keeps 6% of its divisions on the coast
+  from Holland to the south of France, and from November 1943 (the West before the East) 15%.
+  The D-Day landings now meet real defenders instead of an empty France.
+- **Germany holds Italy.** When Mussolini falls, Germany rushes up to 16 divisions into Italy and
+  keeps a guard there afterwards. After the armistice Italy's own army shrinks to the 8
+  divisions of the Co-Belligerent Army that fought beside the Allies. The Allies no longer walk
+  up an empty Italy into Austria.
+- **Italy always changes sides.** Italy's armistice now happens even when its fascist
+  government had already fallen in an earlier crisis (it was missed in about one run in five).
+- **The Vistula halt.** The Soviet summer offensive outruns its supply on reaching the Vistula
+  and attacks at about two thirds of its strength for five months, as in 1944.
+- **The defence of Germany.** Once enemies stand on German soil, Germany keeps 10 divisions in
+  Berlin and raises weak militia divisions (the Volkssturm) in the threatened provinces, up to
+  48. Königsberg, Breslau, Budapest and Berlin are fortresses, as they were declared in 1944 and
+  1945. Before, Berlin was often empty and could fall to a single deep thrust.
+- **The Battle of the Atlantic.** The U-boats no longer vanish by the end of 1940: Germany builds
+  a few more and escorts sink fewer, so the U-boats sink a large share of Britain's imports
+  until the spring of 1943, when radar, escort carriers, long-range aircraft and broken codes
+  turn the battle (Allied escorts count three times from April 1943).
+- **Smaller fixes.** Germany sends a smaller army to Africa; the Indian Army grows faster
+  (16 divisions, one every two months) so Britain can fight back in Burma; Japan holds out a
+  little longer on its own before the Soviet attack.
+
 ## 1.10.0: The Pacific war (2026-12-01)
 
 The fourth part of Stage M. In Story mode the war with Japan is now fought on the map, from

@@ -17,7 +17,7 @@ const run = () => new Promise((resolve) => {
   go();
 });
 await Promise.all(Array.from({ length: Number(jobs) }, run));
-const keys = ['poland', 'france', 'yugoslavia', 'greece', 'moscow', 'italyArmistice', 'germany', 'soviet'];
+const keys = ['poland', 'france', 'greece', 'moscow', 'mussolini', 'italyArmistice', 'rome', 'burmaLost', 'burmaBack', 'germany', 'japan', 'soviet'];
 console.log(`| seed | ${keys.join(' | ')} | ms |`);
 for (const s of seeds) {
   const f = `${dir}/${s}.json`;

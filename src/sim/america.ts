@@ -194,7 +194,7 @@ export function shipAid(d: DipDraft & Pick<World, 'fleets'>, sea: SeaPicture, fr
   const list = recipients(d);
   const shipments = new Map<string, Shipment>();
   const total = { ...(d.story.lendLease?.total ?? {}) };
-  const view = { fleets: d.fleets, wars: d.wars, day: d.day, economies: d.economies };
+  const view = { fleets: d.fleets, wars: d.wars, day: d.day, economies: d.economies, startDate: d.startDate, mode: d.mode };
   const losses = new Map<string, number>();
   const room = new Map<string, number>();
   const routesOf = (to: string) => {

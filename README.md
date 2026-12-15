@@ -4,6 +4,14 @@ A grand-strategy game set in the world of 1936. You lead a real country through 
 the war that followed, and face what its leaders faced: armies, factories, money, allies and
 public support. It is built to teach the history and the economics as you play.
 
+> **Version 1.11: the long last year.** A second balance pass for Story mode. Germany no longer
+> collapses in the autumn of 1944: after Casablanca it fights for unconditional surrender, holds
+> the Atlantic Wall, Italy and Berlin, raises the Volkssturm, and gives up only when most of
+> Germany itself is lost, so the war in Europe now ends around the turn of 1944 and 1945 or
+> later. Italy always changes sides in 1943, the Soviet summer offensive halts on the Vistula,
+> and the U-boats fight the Battle of the Atlantic until the spring of 1943 instead of vanishing
+> in 1940.
+>
 > **Version 1.10: the Pacific war.** In Story mode the war with Japan is now fought on the map.
 > Japan moves into French Indochina in 1940 and 1941, America stops selling it oil, and Japan's
 > oil reserve starts to run down. On 7 December 1941 its carriers strike Pearl Harbor and its
@@ -199,9 +207,10 @@ npm run build:map    # rebuild the 1936 map from Natural Earth data (rarely need
 ```
 
 The rules and every number behind them are in [MODEL.md](MODEL.md). The latest balance report
-is [docs/balance-stage-l.md](docs/balance-stage-l.md). For balance work, `node scripts/sweep.mjs <label> <1936|1939> <runs>`
+is [docs/balance-stage-o.md](docs/balance-stage-o.md). For balance work, `node scripts/sweep.mjs <label> <1936|1939> <runs>`
 plays many whole Story-mode wars side by side (scripts/track.ts, one run each) and prints when
-Poland, France, Greece, Moscow, Italy and Germany fell in each; runs differ a lot from seed to
+Poland, France, Greece, Moscow, Italy, Germany and Japan fell in each (scripts/collapse.ts
+follows the end of Germany week by week); runs differ a lot from seed to
 seed, so compare at least eight seeds before and after a change.
 
 ## Running it as a Mac app from the code
@@ -432,9 +441,8 @@ each province, 1.3 adds armies with Hold and Push orders, 1.4 the right-click at
 for land, sea and air, 1.4.1 makes Poland hold out about as long as it really did, 1.5
 brings the finer map of 280 provinces and deep attacks, 1.6 is a balance pass so that the
 war in Europe lasts about as long as it really did, 1.7 the world map, 1.8 the war in China
-1.9 America and the Atlantic and 1.10 the Pacific war (see CHANGELOG.md). Next: a second
-balance pass (Germany still falls a few months early), then playing
-against friends over the internet (the engine is already deterministic, with a fingerprint
+1.9 America and the Atlantic, 1.10 the Pacific war and 1.11 a second balance pass (see
+CHANGELOG.md). Next: playing against friends over the internet (the engine is already deterministic, with a fingerprint
 check for it).
 
 ## History and symbols

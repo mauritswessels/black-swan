@@ -50,8 +50,12 @@ import { atWar, enemiesOf, warKey } from './war';
 
 /** Share of the enemy's fighting strength a fleet loses each day of battle. */
 export const NAVAL_DAMAGE = 0.015;
-/** Submarines sunk per day by each enemy escort hunting in the zone. */
-export const SUB_HUNT = 0.004;
+/**
+ * Submarines sunk per day by each enemy escort hunting in the zone. (0.004 before 1.11: Germany's
+ * U-boats were all gone by the end of 1940, when the real ones were only beginning their best
+ * years. Sonar, radar and better escorts from research still make the hunters deadlier.)
+ */
+export const SUB_HUNT = 0.0015;
 /** How much of its strength a fleet brings to the fight for a zone, by mission. */
 export const MISSION_POWER: Record<FleetMission, number> = { patrol: 1, escort: 0.7, raid: 0, port: 0 };
 export const MAX_SUNK = 0.7;
@@ -139,6 +143,24 @@ export interface ForceDraft {
   nextForceEventId: number;
   /** Joint attacks waiting to go (strike.ts): divisions ready to land wait for the fleet. */
   strikes?: Strike[];
+  /** For the turn of the Battle of the Atlantic (ATLANTIC_TURN), in Story mode. */
+  startDate?: string;
+  mode?: World['mode'];
+}
+
+/**
+ * The Battle of the Atlantic turns (1.11). In the spring of 1943 the Allies closed the "air gap"
+ * in mid-ocean with very long-range Liberators, sailed escort carriers and support groups with the
+ * convoys, fitted centimetric radar and radio direction-finders, and read the U-boat cipher again.
+ * In May 1943, "Black May", 41 U-boats were sunk and Dönitz pulled his packs out of the North
+ * Atlantic. In Story mode, from `from`, British, American and Canadian escorts hunt submarines and
+ * guard convoys `boost` times as well.
+ */
+export const ATLANTIC_TURN = { from: '1943-04-01', boost: 3, navies: ['United Kingdom', 'United States', 'Canada'] };
+const turnDay = (startDate: string): number => Math.round((Date.parse(`${ATLANTIC_TURN.from}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86400000);
+/** How much better this navy's escorts are today for the turn of the Battle of the Atlantic: 1 or ATLANTIC_TURN.boost. */
+export function atlanticBoost(w: { day: number; startDate?: string; mode?: World['mode'] }, owner: string): number {
+  return w.mode === 'story' && w.startDate !== undefined && w.day >= turnDay(w.startDate) && ATLANTIC_TURN.navies.includes(owner) ? ATLANTIC_TURN.boost : 1;
 }
 
 export function logForce(d: Pick<ForceDraft, 'day' | 'forceLog' | 'nextForceEventId'>, kind: ForceEvent['kind'], text: string, countries: string[], where: { zone?: string; province?: number } = {}): void {
@@ -146,7 +168,7 @@ export function logForce(d: Pick<ForceDraft, 'day' | 'forceLog' | 'nextForceEven
   if (d.forceLog.length > 60) d.forceLog = d.forceLog.slice(-60);
 }
 
-type NavalView = Pick<World, 'fleets' | 'wars' | 'day' | 'economies'>;
+type NavalView = Pick<World, 'fleets' | 'wars' | 'day' | 'economies'> & Partial<Pick<World, 'startDate' | 'mode'>>;
 
 /** Is the fleet in its zone (not still sailing there)? */
 export const arrived = (f: Fleet, day: number): boolean => day >= f.arrives;
@@ -216,7 +238,7 @@ export function convoyRoute(w: NavalView, sea: SeaPicture, friends: Map<string, 
     for (const f of w.fleets) {
       if (ZONE_INDEX[f.zone] !== zone || !arrived(f, w.day)) continue;
       if (f.mission === 'raid' && atWar(w, country, f.owner)) raiders += raidPower(f, mods(f.owner));
-      else if (f.owner === country || mates?.has(f.owner)) escorts += escortPower(f, mods(f.owner));
+      else if (f.owner === country || mates?.has(f.owner)) escorts += escortPower(f, mods(f.owner)) * atlanticBoost(w, f.owner);
     }
     const blockaded = sea.status(country, zone) === 'enemy';
     const sunk = blockaded ? BLOCKADE_SUNK : raiders > 0 ? Math.min(MAX_SUNK, raiders / (raiders + 2 * escorts + 6)) : 0;
@@ -266,7 +288,7 @@ export function runNavy(d: ForceDraft, europe: Rng, sea: SeaPicture, friends: Ma
         const hulls = raiders.reduce((a, f) => a + shipCount(f), 0);
         if (hulls > 0) {
           let hunters = 0;
-          for (const f of here) if (atWar(d, c, f.owner)) hunters += escortPower(f, mods(f.owner));
+          for (const f of here) if (atWar(d, c, f.owner)) hunters += escortPower(f, mods(f.owner)) * atlanticBoost(d, f.owner);
           if (hunters > 0) {
             const share = Math.min(1, (SUB_HUNT * hunters * (0.7 + 0.6 * rng.next())) / hulls);
             for (const f of raiders) lossShare.set(f, share);

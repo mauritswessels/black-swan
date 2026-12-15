@@ -293,7 +293,14 @@ export const EXPEDITION_SHARE = 0.12;
  * to fight in Manchuria and China, and from 1937 nearly all of it was on the mainland.
  */
 export const OVERSEAS_SHARE: Record<string, number> = { Japan: 0.8 };
-export const expeditionShare = (country: string): number => OVERSEAS_SHARE[country] ?? EXPEDITION_SHARE;
+/**
+ * Countries that sent less than most abroad (1.11). Germany's fronts beyond its own land were
+ * sideshows: about 7 divisions in Lapland, 12 in Norway and 3 to 10 in Africa. With the usual
+ * eighth of its army for each such front it had 40 divisions in Norway and Finland by 1944,
+ * stuck there while the Red Army broke through in Poland.
+ */
+export const SMALL_EXPEDITIONS: Record<string, number> = { Germany: 0.05 };
+export const expeditionShare = (country: string): number => OVERSEAS_SHARE[country] ?? SMALL_EXPEDITIONS[country] ?? EXPEDITION_SHARE;
 /** The share in this game: none beyond their operations for America and the Dominions in Story mode (1.9, operations.ts onlyOperations). */
 export const abroadShare = (w: Pick<World, 'mode' | 'player' | 'story'>, country: string): number => (onlyOperations(w, country) ? 0 : expeditionShare(country));
 /** Divisions sent by sea in one day, at most. */
